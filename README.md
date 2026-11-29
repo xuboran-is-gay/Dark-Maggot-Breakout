@@ -8,3 +8,4 @@ if you aren't a Chinese,you can Use Chat GPT, Claude,Gemini,Google Translate, or
 至于源代码如何编译？https://cn.bing.com(或者www.bing.com)可以给你许多帮助，不过你都用GitHub了，对你来说应该不是什么难事，实在不行打开chat.deepseek.com然后注册登录提问一气呵成。  
 **(release v0.2发布时修改)** 这次我加入了Windows版的.exe文件，有人帮我测试吗？  
 **(release v0.2.1发布时修改)** 忘了告诉你们，我用户名里的xuboran是我一个朋友名字的拼音，我还要写啥来着？算了不写了
+**(2026/11/29更新)** 呃，我的DeepSeek API余额不太够了，有人赞助吗？有的话请发邮件到3666793684@qq.com或mca3801@outlook.com，或者加我的QQ：3666793684
