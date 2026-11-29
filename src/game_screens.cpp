@@ -1,4 +1,5 @@
 #include "game.h"
+#include "art.h"
 #include <cstdio>
 
 namespace {
@@ -221,10 +222,10 @@ void Game::drawDeploy() {
 
     // ---- loadout --------------------------------------------------------
     Rect lo{860, 96, 372, 686};
-    ui_.panel(lo, Col(12, 18, 11, 232), C_BORDER, 12);
+    ui_.panel(lo, Col(12, 18, 11, 234), C_BORDER, 12);
     ui_.fillF(lo.x, lo.y, 4, lo.h, C_ACCENT);
-    ui_.text("本次配装", 882, 112, 22, C_TEXT);
-    if (ui_.button({1044, 108, 168, 28}, "更换配装", true, false, 12)) {
+    ui_.text("本次配装", 882, 110, 21, C_TEXT);
+    if (ui_.button({1044, 106, 168, 28}, "更换配装", true, false, 12)) {
         loadoutConfigured_ = true;
         setScreen(Screen::LOADOUT);
         audio_.play(SFX_UI_CLICK, .55f, 1.05f);
@@ -232,60 +233,84 @@ void Game::drawDeploy() {
     }
 
     const WeaponDef& wp = WEAPONS[profile_.weapon];
-    ui_.text(wp.name, 882, 152, 21, C_TEXT);
-    ui_.text(ammoName(wp.ammo), 1212, 158, 11, C_MUTED, ALIGN_RIGHT);
-    ui_.text("伤害 " + std::to_string(wp.damage) + (wp.pellets > 1 ? "×" + std::to_string(wp.pellets) : "") +
-             "   ·   射速 " + std::to_string((int)wp.rpm) + "   ·   弹匣 " + std::to_string(wp.mag),
-             882, 180, 11, C_MUTED);
-    int reserve = profile_.ammo[(int)wp.ammo];
-    ui_.text("备弹", 882, 206, 11, C_MUTED);
-    ui_.text(std::to_string(reserve) + " 发", 1212, 202, 18, reserve > 0 ? C_TEXT : C_DANGER, ALIGN_RIGHT);
-    ui_.bar({882, 230, 330, 4}, clamp01(reserve / 120.f), reserve > 0 ? C_ACCENT : C_DANGER,
-            Col(8, 11, 8, 220), C_BORDER);
-
     const ArmorDef& hd = ARMORS[profile_.armorSlots[ASL_HELMET]];
     const ArmorDef& ar = ARMORS[profile_.armorSlots[ASL_BODY]];
     const ArmorDef& rg = ARMORS[profile_.armorSlots[ASL_RIG]];
     const BackpackDef& bp = BACKPACKS[std::clamp(profile_.backpack, 0, 3)];
-    ui_.text("头盔", 882, 246, 10, C_MUTED);
-    ui_.text(hd.name, 952, 244, 12, C_TEXT);
-    ui_.text("护甲", 882, 264, 10, C_MUTED);
-    ui_.text(ar.name, 952, 262, 12, C_TEXT);
-    ui_.text("胸挂", 882, 282, 10, C_MUTED);
-    ui_.text(rg.name, 952, 280, 12, C_TEXT);
-    ui_.text("背包", 882, 304, 10, C_MUTED);
-    ui_.text(bp.name, 952, 302, 12, C_TEXT);
-    ui_.text("容量 " + std::to_string(bp.capacity + rg.slots) + " kg", 1212, 302, 10, C_MUTED, ALIGN_RIGHT);
 
-    ui_.line({882, 338}, {1212, 338}, C_BORDER, 1.f);
-    ui_.text("弹药补给", 882, 352, 12, C_GOLD);
+    // Animated preview using the same art as the raid.
+    Rect pv{882, 138, 330, 112};
+    ui_.panel(pv, Col(9, 14, 9, 230), C_BORDER, 8);
+    ui_.text("动态预览", pv.x + 10, pv.y + 7, 9, C_ACCENT);
+    ui_.text("当前配装", pv.right() - 10, pv.y + 7, 9, C_MUTED, ALIGN_RIGHT);
+    float bob = std::sin(time_ * 2.4f) * 2.f;
+    Vec2 c{1048.f, 198.f + bob};
+    Vec2 bpos = c - Vec2(38, 2);
+    float bs = 11.f + profile_.backpack * 1.8f;
+    ui_.circle(bpos + Vec2(0, 2), bs + 2, Col(0, 0, 0, 80), 14);
+    ui_.circle(bpos, bs, withAlpha(bp.accent, 220), 14);
+    drawMaggotArt(ui_, c, 0.f, 1.55f, Col(190, 216, 98), Col(76, 99, 39), time_ * 2.2f, false, false);
+    Vec2 head = c + Vec2(23, 0);
+    if (ar.armor > 0) {
+        ui_.line(c + Vec2(-14, -17), c + Vec2(16, -14), withAlpha(ar.accent, 220), 3.2f);
+        ui_.line(c + Vec2(-14, 13), c + Vec2(16, 10), withAlpha(ar.accent, 220), 3.2f);
+    }
+    if (rg.slots > 0 || rg.armor > 0) {
+        for (int k = -1; k <= 1; ++k) {
+            ui_.chamfer({c.x + k * 9.f - 3.f, c.y + 2.f, 6, 6}, 1, withAlpha(rg.accent, 235));
+        }
+    }
+    if (hd.armor > 0) {
+        ui_.ellipse(head + Vec2(0, -9), 14, 7, withAlpha(hd.accent, 235), 12);
+        ui_.line(head + Vec2(-13, -3), head + Vec2(13, -3), withAlpha(hd.accent, 255), 2.f);
+    }
+    if (knifeRun_) drawKnifeArt(ui_, c + Vec2(34, 5), 0.f, 1.15f, Col(200, 214, 188));
+    else drawGunArt(ui_, c + Vec2(32, 3), 0.f, profile_.weapon, 1.15f, Col(112, 100, 76));
+
+    ui_.text(knifeRun_ ? "蛆牙短刀" : wp.name, 882, 258, 18, C_TEXT);
+    ui_.text(ammoName(wp.ammo), 1212, 263, 10, C_MUTED, ALIGN_RIGHT);
+    ui_.text("伤害 " + std::to_string(wp.damage) + (wp.pellets > 1 ? "×" + std::to_string(wp.pellets) : "") +
+             " · 射速 " + std::to_string((int)wp.rpm) + " · 弹匣 " + std::to_string(wp.mag),
+             882, 282, 10, C_MUTED);
+    int reserve = profile_.ammo[(int)wp.ammo];
+    ui_.text("备弹", 882, 304, 10, C_MUTED);
+    ui_.text(std::to_string(reserve) + " 发", 1212, 300, 16, reserve > 0 ? C_TEXT : C_DANGER, ALIGN_RIGHT);
+    ui_.bar({882, 324, 330, 4}, clamp01(reserve / 120.f), reserve > 0 ? C_ACCENT : C_DANGER,
+            Col(8, 11, 8, 220), C_BORDER);
+
+    ui_.text(std::string("头盔 ") + hd.name + " · 护甲 " + ar.name, 882, 336, 10, C_MUTED);
+    ui_.text(std::string("胸挂 ") + rg.name + " · 背包 " + bp.name, 882, 352, 10, C_MUTED);
+    ui_.text("容量 " + std::to_string(bp.capacity + rg.slots) + " kg", 1212, 352, 10, C_MUTED, ALIGN_RIGHT);
+
+    ui_.line({882, 366}, {1212, 366}, C_BORDER, 1.f);
+    ui_.text("弹药补给", 882, 374, 11, C_GOLD);
     for (int a = 0; a < AMMO_COUNT; ++a) {
-        float y = 376.f + a * 34.f;
+        float y = 392.f + a * 28.f;
         Col ac = a == 0 ? C_GOLD : (a == 1 ? C_DANGER : C_ACCENT);
-        ui_.text(ammoShort((AmmoId)a), 882, y + 6, 13, ac);
-        ui_.text(std::to_string(profile_.ammo[a]), 1008, y + 4, 15, C_TEXT);
+        ui_.text(ammoShort((AmmoId)a), 882, y + 5, 12, ac);
+        ui_.text(std::to_string(profile_.ammo[a]), 1002, y + 3, 14, C_TEXT);
         std::string price = "¥" + std::to_string(ammoPrice((AmmoId)a));
-        if (ui_.button({1074, y, 138, 28}, "+" + std::to_string(ammoBox((AmmoId)a)) + "  " + price,
-                       profile_.coins >= ammoPrice((AmmoId)a), false, 12)) {
+        if (ui_.button({1070, y, 142, 26}, "+" + std::to_string(ammoBox((AmmoId)a)) + "  " + price,
+                       profile_.coins >= ammoPrice((AmmoId)a), false, 11)) {
             buyAmmo((AmmoId)a);
         }
     }
-    ui_.line({882, 492}, {1212, 492}, C_BORDER, 1.f);
-    ui_.text("医疗补给", 882, 506, 12, C_CYAN);
-    ui_.text("绷带", 882, 530, 13, C_MUTED);
-    ui_.text("×" + std::to_string(profile_.bandages), 1008, 530, 13, C_TEXT);
-    if (ui_.button({1074, 524, 138, 28}, "补 2  ¥120", profile_.coins >= 120, false, 12)) buyMeds(0);
-    ui_.text("止痛针", 882, 564, 13, C_MUTED);
-    ui_.text("×" + std::to_string(profile_.medkits), 1008, 564, 13, C_TEXT);
-    if (ui_.button({1074, 558, 138, 28}, "补 1  ¥420", profile_.coins >= 420, false, 12)) buyMeds(1);
+    ui_.line({882, 508}, {1212, 508}, C_BORDER, 1.f);
+    ui_.text("医疗补给", 882, 514, 11, C_CYAN);
+    ui_.text("绷带", 882, 536, 12, C_MUTED);
+    ui_.text("×" + std::to_string(profile_.bandages), 1002, 536, 12, C_TEXT);
+    if (ui_.button({1070, 530, 142, 26}, "补 2  ¥120", profile_.coins >= 120, false, 11)) buyMeds(0);
+    ui_.text("止痛针", 882, 564, 12, C_MUTED);
+    ui_.text("×" + std::to_string(profile_.medkits), 1002, 564, 12, C_TEXT);
+    if (ui_.button({1070, 558, 142, 26}, "补 1  ¥420", profile_.coins >= 420, false, 11)) buyMeds(1);
 
     std::string runLabel = knifeRun_ ? "跑刀模式：开 · 无枪/甲/包/药" : "跑刀模式：关 · 正常装备";
-    if (ui_.chip({882, 590, 330, 26}, runLabel, knifeRun_, true, 11)) {
+    if (ui_.chip({882, 592, 330, 24}, runLabel, knifeRun_, true, 10)) {
         knifeRun_ = !knifeRun_;
         audio_.play(SFX_UI_CLICK, .55f, 1.05f);
     }
     bool can = mapUnlocked(deployMap_) && (knifeRun_ || (profile_.weapon != WPN_NONE && reserve > 0)) && gearOk;
-    if (ui_.button({882, 622, 330, 54}, "开始潜入", can, true, 22)) {
+    if (ui_.button({882, 622, 330, 46}, "开始潜入", can, true, 20)) {
         beginRaid();
     }
     if (!can) {
@@ -298,152 +323,208 @@ void Game::drawDeploy() {
         else if (!knifeRun_ && profile_.weapon == WPN_NONE) why = "先在黑市买一把武器";
         else if (!knifeRun_ && reserve <= 0) why = "至少携带一个弹匣的备弹";
         else why = "无法进入该区域";
-        ui_.text(why, 1047, 684, 11, C_DANGER, ALIGN_CENTER);
+        ui_.text(why, 1047, 676, 10, C_DANGER, ALIGN_CENTER);
     } else {
-        ui_.text(knifeRun_ ? "跑刀进入：只带蛆牙短刀" : "进入后自动装填弹匣", 1047, 684, 11,
+        ui_.text(knifeRun_ ? "跑刀进入：只带蛆牙短刀" : "进入后自动装填弹匣", 1047, 676, 10,
                  knifeRun_ ? C_GOLD : C_MUTED, ALIGN_CENTER);
     }
-    ui_.text("撤离成功：战利品进入仓库并结算经验", 882, 718, 10, C_MUTED);
-    ui_.text(knifeRun_ ? "撤离失败：家中装备不受影响" : "撤离失败：装备留在封锁区", 882, 734, 10, C_MUTED);
-    ui_.text("放弃行动：保装备，丢战利品", 882, 750, 10, C_MUTED);
+    ui_.text("成功：战利品入仓并结算经验", 882, 690, 9, C_MUTED);
+    ui_.text(knifeRun_ ? "失败：家中装备不受影响" : "失败：装备留在封锁区", 882, 704, 9, C_MUTED);
+    ui_.text("放弃：保装备，丢战利品", 882, 718, 9, C_MUTED);
+    ui_.text("点击右上「更换配装」调整", 882, 736, 9, Col(92, 100, 82));
 }
 
 void Game::drawLoadout() {
     ui_.fillF(0, 0, VIEW_W, VIEW_H, Col(3, 6, 4, 242));
-    Rect p{56, 56, 1168, 688};
-    ui_.panel(p, Col(11, 17, 10, 250), C_ACCENT2, 12);
+    Rect p{48, 80, 1184, 672};
+    ui_.panel(p, Col(11, 17, 10, 252), C_ACCENT2, 12);
     ui_.fillF(p.x, p.y, 4, p.h, C_ACCENT);
-    drawTopBar(true, "配装终端", "点击已拥有装备立即更换 · 右侧动态预览当前配装 · 返回潜入准备自动保存");
-    ui_.text("配装终端", 88, 86, 22, C_TEXT);
-    ui_.text("战备值", 1160, 84, 11, C_MUTED, ALIGN_RIGHT);
-    ui_.text(formatMoney(profile_.gearValue()), 1192, 78, 24, C_GOLD, ALIGN_RIGHT);
+    drawTopBar(true, "配装终端", "点击已拥有的装备立即更换 · 右侧实时预览 · 返回时自动保存",
+               Screen::DEPLOY);
 
-    const float cw[5] = {80.f, 306.f, 532.f, 758.f, 984.f};
-    const char* heads[5] = {"主武器", "头盔", "护甲", "胸挂", "背包"};
-    for (int c = 0; c < 5; ++c) {
-        ui_.text(heads[c], cw[c], 124, 14, C_TEXT);
-        ui_.line({cw[c], 144}, {cw[c] + 210, 144}, C_BORDER, 1.f);
+    ui_.text("装备槽位", 72, 96, 22, C_TEXT);
+    ui_.text("战备 " + formatMoney(profile_.gearValue()), 1192, 92, 16, C_GOLD, ALIGN_RIGHT);
+
+    const char* tabs[5] = {"主武器", "头盔", "护甲", "胸挂", "背包"};
+    for (int i = 0; i < 5; ++i) {
+        bool sel = loadoutTab_ == i;
+        Rect t{72.f + i * 118.f, 128.f, 110.f, 30.f};
+        bool hov = ui_.hovered(t);
+        ui_.chamfer(t, 4, sel ? Col(34, 50, 24, 245) : (hov ? Col(24, 33, 18, 230) : Col(13, 19, 11, 220)));
+        ui_.chamferOutline(t, 4, sel ? C_ACCENT : (hov ? C_ACCENT2 : C_BORDER), sel ? 1.8f : 1.f);
+        ui_.text(tabs[i], t.x + t.w * .5f, t.y + 8, 12, sel ? C_TEXT : C_MUTED, ALIGN_CENTER);
+        if (input_.released && t.contains(input_.pressPos) && !sel) {
+            loadoutTab_ = i;
+            audio_.play(SFX_UI_CLICK, .45f, 1.12f);
+        }
     }
 
-    auto itemCard = [&](float x, float y, float w, const std::string& name,
-                        const std::string& sub, Col accent, bool owned, bool equipped,
-                        const std::string& price) {
-        Rect r{x, y, w, 44};
+    auto card = [&](float x, float y, const std::string& name, const std::string& sub,
+                    Col accent, bool owned, bool equipped, const std::string& price) {
+        Rect r{x, y, 580, 48};
         bool hov = ui_.hovered(r);
-        ui_.chamfer(r, 4, equipped ? Col(30, 46, 24, 248) : (owned ? Col(17, 26, 16, 240) : Col(10, 14, 9, 220)));
+        ui_.chamfer(r, 4, equipped ? Col(31, 48, 24, 248) : (owned ? Col(17, 26, 16, 242) : Col(10, 14, 9, 224)));
         ui_.chamferOutline(r, 4, equipped ? C_ACCENT : (hov && owned ? C_ACCENT2 : (owned ? C_BORDER : Col(32, 38, 29))),
-                            equipped ? 1.8f : 1.f);
-        ui_.fillF(r.x, r.y + 5, 3, r.h - 10, owned ? withAlpha(accent, 210) : Col(48, 54, 42));
-        ui_.text(name, r.x + 10, r.y + 5, 13, owned ? C_TEXT : C_MUTED);
-        ui_.text(sub, r.x + 10, r.y + 25, 9, owned ? C_MUTED : Col(80, 86, 70));
-        if (equipped) ui_.text("已装备", r.right() - 8, r.y + 5, 10, C_ACCENT, ALIGN_RIGHT);
-        else if (owned) ui_.text("可换", r.right() - 8, r.y + 5, 10, C_CYAN, ALIGN_RIGHT);
-        else ui_.text(price, r.right() - 8, r.y + 5, 11, C_GOLD, ALIGN_RIGHT);
+                           equipped ? 1.8f : 1.f);
+        ui_.fillF(r.x, r.y + 5, 3, r.h - 10, owned ? withAlpha(accent, 220) : Col(48, 54, 42));
+        ui_.text(name, r.x + 12, r.y + 5, 14, owned ? C_TEXT : C_MUTED);
+        ui_.text(sub, r.x + 12, r.y + 26, 10, owned ? C_MUTED : Col(80, 86, 70));
+        if (equipped) {
+            ui_.text("已装备", r.right() - 12, r.y + 6, 11, C_ACCENT, ALIGN_RIGHT);
+            ui_.text("点击更换", r.right() - 12, r.y + 27, 9, C_ACCENT.withA(150), ALIGN_RIGHT);
+        } else if (owned) {
+            ui_.text("已拥有", r.right() - 12, r.y + 6, 11, C_CYAN, ALIGN_RIGHT);
+            ui_.text("点击装备", r.right() - 12, r.y + 27, 9, C_CYAN.withA(150), ALIGN_RIGHT);
+        } else {
+            ui_.text(price, r.right() - 12, r.y + 6, 12, C_GOLD, ALIGN_RIGHT);
+            ui_.text("未拥有 · 黑市购买", r.right() - 12, r.y + 27, 9, C_MUTED, ALIGN_RIGHT);
+        }
         return r;
     };
 
-    // Weapons
-    for (int i = 1; i < WPN_COUNT; ++i) {
-        const WeaponDef& w = WEAPONS[i];
-        bool owned = profile_.ownsWeapon((WeaponId)i);
-        bool eq = profile_.weapon == (WeaponId)i;
-        Rect r = itemCard(cw[0], 152.f + (i - 1) * 48.f, 210, w.name,
-                          "伤" + std::to_string(w.damage) + " 射" + std::to_string((int)w.rpm) + " 匣" + std::to_string(w.mag),
-                          w.accent, owned, eq, "¥" + formatMoney(w.price));
-        if (owned && !eq && input_.released && r.contains(input_.pressPos)) {
-            profile_.weapon = (WeaponId)i;
-            audio_.play(SFX_UI_CLICK, .55f, 1.08f);
+    int row = 0;
+    if (loadoutTab_ == 0) {
+        for (int i = 1; i < WPN_COUNT; ++i, ++row) {
+            const WeaponDef& w = WEAPONS[i];
+            bool owned = profile_.ownsWeapon((WeaponId)i);
+            bool eq = profile_.weapon == (WeaponId)i;
+            std::string sub = "伤害 " + std::to_string(w.damage) +
+                              (w.pellets > 1 ? "×" + std::to_string(w.pellets) : std::string()) +
+                              " · 射速 " + std::to_string((int)w.rpm) + " · 弹匣 " + std::to_string(w.mag) +
+                              " · " + ammoShort(w.ammo);
+            Rect r = card(72.f, 174.f + row * 54.f, w.name, sub, w.accent, owned, eq, "¥" + formatMoney(w.price));
+            if (input_.released && r.contains(input_.pressPos)) {
+                if (!owned) notify("未拥有 · 去黑市购买", C_GOLD);
+                else if (!eq) {
+                    profile_.weapon = (WeaponId)i;
+                    saveGame(true);
+                    notify(std::string("已装备 ") + w.name, C_ACCENT);
+                    audio_.play(SFX_UI_CLICK, .55f, 1.08f);
+                }
+            }
         }
-    }
-    // Armor slots: helmet / body / rig
-    const ArmorSlot slots[3] = {ASL_HELMET, ASL_BODY, ASL_RIG};
-    for (int s = 0; s < 3; ++s) {
-        ArmorSlot sl = slots[s];
+    } else if (loadoutTab_ >= 1 && loadoutTab_ <= 3) {
+        ArmorSlot sl = loadoutTab_ == 1 ? ASL_HELMET : (loadoutTab_ == 2 ? ASL_BODY : ASL_RIG);
         for (int i = 1; i < ARM_COUNT; ++i) {
-            const ArmorDef& a = ARMORS[i];
             if (armorSlot((ArmorId)i) != sl) continue;
+            const ArmorDef& a = ARMORS[i];
             bool owned = profile_.ownsArmor((ArmorId)i);
             bool eq = profile_.armorSlots[sl] == (ArmorId)i;
-            int row = 0;
-            for (int k = 1; k < i; ++k) if (armorSlot((ArmorId)k) == sl) row++;
-            std::string sub = "甲" + std::to_string(a.armor) + " 减" + std::to_string((int)std::lround(a.reduction * 100)) + "%";
-            if (a.slots > 0) sub += " 容量+" + std::to_string(a.slots);
-            Rect r = itemCard(cw[s + 1], 152.f + row * 48.f, 210, a.name, sub,
-                              a.accent, owned, eq, "¥" + formatMoney(a.price));
-            if (owned && !eq && input_.released && r.contains(input_.pressPos)) {
-                profile_.equip((ArmorId)i);
-                audio_.play(SFX_UI_CLICK, .55f, 1.08f);
+            std::string sub = "护甲 " + std::to_string(a.armor) +
+                              " · 减伤 " + std::to_string((int)std::lround(a.reduction * 100)) + "%" +
+                              " · 重量 " + formatMoney((int)std::lround(a.weight * 1000)) + "g";
+            if (a.slots > 0) sub += " · 容量 +" + std::to_string(a.slots) + "kg";
+            Rect r = card(72.f, 174.f + row++ * 54.f, a.name, sub, a.accent, owned, eq, "¥" + formatMoney(a.price));
+            if (input_.released && r.contains(input_.pressPos)) {
+                if (!owned) notify("未拥有 · 去黑市购买", C_GOLD);
+                else if (!eq) {
+                    profile_.equip((ArmorId)i);
+                    saveGame(true);
+                    notify(std::string("已装备 ") + a.name, C_ACCENT);
+                    audio_.play(SFX_UI_CLICK, .55f, 1.08f);
+                }
+            }
+        }
+    } else {
+        for (int i = 0; i < 4; ++i, ++row) {
+            const BackpackDef& b = BACKPACKS[i];
+            bool owned = profile_.ownsBackpack(i);
+            bool eq = profile_.backpack == i;
+            Rect r = card(72.f, 174.f + row * 54.f, b.name,
+                          "容量 " + std::to_string(b.capacity) + " kg",
+                          b.accent, owned, eq, "¥" + formatMoney(b.price));
+            if (input_.released && r.contains(input_.pressPos)) {
+                if (!owned) notify("未拥有 · 去黑市购买", C_GOLD);
+                else if (!eq) {
+                    profile_.backpack = i;
+                    saveGame(true);
+                    notify(std::string("已装备 ") + b.name, C_ACCENT);
+                    audio_.play(SFX_UI_CLICK, .55f, 1.08f);
+                }
             }
         }
     }
-    // Backpacks
-    for (int i = 0; i < 4; ++i) {
-        const BackpackDef& b = BACKPACKS[i];
-        bool owned = profile_.ownsBackpack(i);
-        bool eq = profile_.backpack == i;
-        Rect r = itemCard(cw[4], 152.f + i * 48.f, 210, b.name,
-                          "容量 " + std::to_string(b.capacity) + " kg",
-                          b.accent, owned, eq, "¥" + formatMoney(b.price));
-        if (owned && !eq && input_.released && r.contains(input_.pressPos)) {
-            profile_.backpack = i;
-            audio_.play(SFX_UI_CLICK, .55f, 1.08f);
-        }
-    }
 
-    // Dynamic live preview: animated maggot mannequin wearing the current loadout.
-    Rect pv{80, 584, 700, 118};
-    ui_.panel(pv, Col(14, 21, 13, 240), C_BORDER, 8);
-    float bob = std::sin(time_ * 2.6f) * 2.f;
-    Vec2 c{150.f, 644.f + bob};
+    // ---- large animated mannequin --------------------------------------
+    Rect pv{680, 112, 520, 548};
+    ui_.panel(pv, Col(14, 21, 13, 244), C_BORDER, 10);
+    ui_.fillF(pv.x, pv.y, 3, pv.h, C_ACCENT);
+    ui_.text("当前配装", pv.x + 16, pv.y + 10, 12, C_ACCENT);
+    ui_.text("实时预览", pv.right() - 16, pv.y + 12, 10, C_MUTED, ALIGN_RIGHT);
+
+    float bob = std::sin(time_ * 2.2f) * 3.f;
+    Vec2 base{930.f, 330.f + bob};
     const ArmorDef& hd = ARMORS[profile_.armorSlots[ASL_HELMET]];
     const ArmorDef& bd = ARMORS[profile_.armorSlots[ASL_BODY]];
     const ArmorDef& rd = ARMORS[profile_.armorSlots[ASL_RIG]];
     const BackpackDef& bpd = BACKPACKS[std::clamp(profile_.backpack, 0, 3)];
     const WeaponDef& wp = WEAPONS[profile_.weapon];
-    // backpack
-    ui_.chamfer({c.x - 44, c.y - 26, 22, 52}, 4, withAlpha(bpd.accent, 200));
-    // segmented body
-    for (int i = 0; i < 4; ++i) {
-        ui_.circle(c + Vec2((float)i * 9.f - 12.f, (float)std::sin(time_ * 2.6f + i) * 1.5f), 13.f - i,
-                   (i == 0 ? Col(196, 208, 176) : Col(168, 186, 148)), 12);
+    float phase = time_ * 2.4f;
+
+    ui_.ellipse(base + Vec2(0, 52), 150, 26, Col(0, 0, 0, 90), 20);
+    ui_.ring(base + Vec2(0, 8), 112, withAlpha(C_ACCENT, 22), 1.2f, 28);
+
+    // Backpack silhouette behind the body.
+    Vec2 bpos = base - Vec2(64, 4);
+    float bs = 13.f + profile_.backpack * 2.2f;
+    ui_.circle(bpos + Vec2(0, 3), bs + 3, Col(0, 0, 0, 95), 18);
+    ui_.circle(bpos, bs, withAlpha(bpd.accent, 230), 18);
+    ui_.circle(bpos + Vec2(0, -3), bs * .62f, withAlpha(bpd.accent, 255), 14);
+    ui_.line(bpos + Vec2(-bs, -6), bpos + Vec2(bs, -6), withAlpha(C_INK, 120), 1.5f);
+
+    drawMaggotArt(ui_, base, 0.f, 3.0f, Col(190, 216, 98), Col(76, 99, 39), phase, false, false);
+
+    // Body plate straps.
+    if (bd.armor > 0) {
+        ui_.line(base + Vec2(-34, -38), base + Vec2(38, -32), withAlpha(bd.accent, 225), 7.f);
+        ui_.line(base + Vec2(-34, 30), base + Vec2(38, 24), withAlpha(bd.accent, 225), 7.f);
+        ui_.line(base + Vec2(2, -34), base + Vec2(8, 28), withAlpha(bd.accent, 150), 4.f);
     }
-    // chest rig + body armour plates
-    ui_.chamfer({c.x - 14, c.y - 20, 30, 34}, 4, withAlpha(bd.accent, 190));
-    ui_.chamfer({c.x - 14, c.y - 14, 30, 14}, 3, withAlpha(rd.accent, 210));
-    // helmet
-    ui_.circle(c + Vec2(-16.f, -12.f), 11.f, withAlpha(hd.accent, 220), 14);
-    // weapon
-    ui_.line(c + Vec2(-8.f, -6.f), c + Vec2(52.f, -14.f), withAlpha(wp.accent, 230), 5.f);
-    ui_.text("当前配装预览", pv.x + 12, pv.y + 8, 10, C_ACCENT);
-    ui_.text(std::string(wp.name) + " · " + hd.name + " · " + bd.name + " · " + rd.name + " · " + bpd.name,
-             pv.x + 12, pv.y + pv.h - 20, 11, C_MUTED);
+    // Chest rig pouches.
+    if (rd.slots > 0 || rd.armor > 0) {
+        for (int k = -1; k <= 1; ++k) {
+            ui_.chamfer({base.x + k * 22.f - 7.f, base.y + 4.f, 14, 14}, 2, withAlpha(rd.accent, 235));
+            ui_.fillF(base.x + k * 22.f - 4.f, base.y + 7.f, 8, 2, withAlpha(C_INK, 130));
+        }
+    }
+    // Helmet shell over the head.
+    Vec2 head = base + Vec2(54, 0);
+    if (hd.armor > 0) {
+        ui_.ellipse(head + Vec2(0, -20), 32, 16, withAlpha(hd.accent, 235), 20);
+        ui_.ellipse(head + Vec2(0, -22), 25, 10, withAlpha(C_INK, 95), 16);
+        ui_.line(head + Vec2(-29, -6), head + Vec2(29, -6), withAlpha(hd.accent, 255), 4.f);
+        ui_.line(head + Vec2(-27, -6), head + Vec2(-22, -20), withAlpha(hd.accent, 210), 2.5f);
+        ui_.line(head + Vec2(27, -6), head + Vec2(22, -20), withAlpha(hd.accent, 210), 2.5f);
+    }
+    // Weapon / knife in front.
+    if (knifeRun_) drawKnifeArt(ui_, base + Vec2(68, 10), 0.f, 2.1f, Col(200, 214, 188));
+    else drawGunArt(ui_, base + Vec2(68, 10), 0.f, profile_.weapon, 2.4f, Col(110, 100, 78));
 
-    Rect pv2{796, 584, 396, 118};
-    ui_.panel(pv2, Col(14, 21, 13, 240), C_BORDER, 8);
-    ui_.text("实时属性", pv2.x + 12, pv2.y + 8, 10, C_ACCENT);
-    int totalArmor = ARMORS[profile_.armorSlots[ASL_HELMET]].armor +
-                     ARMORS[profile_.armorSlots[ASL_BODY]].armor +
-                     ARMORS[profile_.armorSlots[ASL_RIG]].armor;
-    float reduction = ARMORS[profile_.armorSlots[ASL_HELMET]].reduction +
-                      ARMORS[profile_.armorSlots[ASL_BODY]].reduction +
-                      ARMORS[profile_.armorSlots[ASL_RIG]].reduction;
-    ui_.text("武器 " + std::to_string(wp.damage) + " 伤害 · " + std::to_string((int)wp.rpm) + " 射速 · " + std::to_string(wp.mag) + " 弹匣",
-             pv2.x + 12, pv2.y + 30, 11, C_TEXT);
-    ui_.text("防护 " + std::to_string(totalArmor) + " 护甲 · " + std::to_string((int)std::lround(reduction * 100.f)) + "% 减伤",
-             pv2.x + 12, pv2.y + 52, 11, C_MUTED);
-    ui_.text("容量 " + std::to_string(BACKPACKS[std::clamp(profile_.backpack, 0, 3)].capacity + rd.slots) + " kg" +
-             " · 战备 " + formatMoney(profile_.gearValue()), pv2.x + 12, pv2.y + 74, 11, C_GOLD);
-    ui_.text("备弹 9mm " + std::to_string(profile_.ammo[0]) + " · 12G " + std::to_string(profile_.ammo[1]) +
-             " · 5.56 " + std::to_string(profile_.ammo[2]) + " · 7.62 " + std::to_string(profile_.ammo[3]),
-             pv2.x + 12, pv2.y + 96, 10, C_MUTED);
+    // Live loadout summary.
+    int totalArmor = hd.armor + bd.armor + rd.armor;
+    float reduction = std::clamp(hd.reduction + bd.reduction + rd.reduction, 0.f, .88f);
+    int capacity = bpd.capacity + rd.slots;
+    ui_.text(knifeRun_ ? "蛆牙短刀" : wp.name, pv.x + 16, 466, 20, C_TEXT);
+    ui_.text(std::string("头盔  ") + hd.name, pv.x + 16, 494, 11, C_MUTED);
+    ui_.text(std::string("护甲  ") + bd.name, pv.x + 16, 514, 11, C_MUTED);
+    ui_.text(std::string("胸挂  ") + rd.name, pv.x + 16, 534, 11, C_MUTED);
+    ui_.text(std::string("背包  ") + bpd.name, pv.x + 16, 554, 11, C_MUTED);
+    ui_.text("护甲 " + std::to_string(totalArmor) + " · 减伤 " + std::to_string((int)std::lround(reduction * 100)) +
+             "% · 容量 " + std::to_string(capacity) + " kg", pv.right() - 16, 494, 11, C_GOLD, ALIGN_RIGHT);
+    ui_.text("战备 " + formatMoney(profile_.gearValue()), pv.right() - 16, 514, 11, C_GOLD, ALIGN_RIGHT);
+    ui_.text("备弹 9mm " + std::to_string(profile_.ammo[0]) + " · 12G " + std::to_string(profile_.ammo[1]),
+             pv.x + 16, 586, 10, C_MUTED);
+    ui_.text("5.56 " + std::to_string(profile_.ammo[2]) + " · 7.62 " + std::to_string(profile_.ammo[3]),
+             pv.x + 16, 604, 10, C_MUTED);
+    ui_.text("点击左侧已拥有的装备即可穿戴", pv.x + 16, 630, 10, C_ACCENT.withA(180));
 
-    if (ui_.button({848, 714, 168, 40}, "返回", true, false, 14)) {
+    if (ui_.button({72, 700, 168, 38}, "返回", true, false, 14)) {
         loadoutConfigured_ = true;
         setScreen(Screen::DEPLOY);
         saveGame(true);
         return;
     }
-    if (ui_.button({1024, 714, 168, 40}, "完成并保存", true, true, 14)) {
+    if (ui_.button({1000, 700, 200, 38}, "完成并保存", true, true, 14)) {
         loadoutConfigured_ = true;
         setScreen(Screen::DEPLOY);
         saveGame(true);

@@ -512,12 +512,12 @@ void Game::drawBackdrop(float t, Col accent) {
     visual_.drawVignette(renderer_, .58f);
 }
 
-void Game::drawTopBar(bool back, const std::string& title, const std::string& sub) {
+void Game::drawTopBar(bool back, const std::string& title, const std::string& sub, Screen backTo) {
     ui_.fillF(0, 0, VIEW_W, 72, Col(8, 12, 8, 238));
     ui_.fillF(0, 0, VIEW_W, 2, C_ACCENT2);
     ui_.fillF(0, 71, VIEW_W, 1, C_BORDER);
     if (back) {
-        if (ui_.button({28, 20, 94, 32}, "< 返回", true, false, 14)) setScreen(Screen::HUB);
+        if (ui_.button({28, 20, 94, 32}, "< 返回", true, false, 14)) setScreen(backTo);
         ui_.diamond({154, 36}, 7, C_ACCENT);
         ui_.text("暗蛆突围", 170, 18, 18, C_TEXT);
         ui_.text("DARK MAGGOT", 170, 40, 9, C_MUTED);

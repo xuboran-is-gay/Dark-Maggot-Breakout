@@ -45,7 +45,8 @@ private:
     void updateNotices(float dt);
     void drawNotices();
     void drawBackdrop(float t, Col accent);
-    void drawTopBar(bool back, const std::string& title, const std::string& sub = "");
+    void drawTopBar(bool back, const std::string& title, const std::string& sub = "",
+                    Screen backTo = Screen::HUB);
     void drawWorm(float x, float y, float scale, float t, Col body, Col dark, bool crown = false);
     void drawStatCard(Rect rc, const std::string& label, const std::string& value, Col accent);
     void drawGearLine(float x, float y, float w);
@@ -88,6 +89,7 @@ private:
     bool screenshotMode_ = false;
     bool knifeRun_ = false;
     bool loadoutConfigured_ = false;
+    int loadoutTab_ = 0;
     bool raidKnife_ = false;
     bool resultKnife_ = false;
 

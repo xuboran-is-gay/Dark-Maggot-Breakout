@@ -161,7 +161,7 @@ bool Profile::save(const std::string& path) const {
     std::string tmp = path + ".tmp";
     std::ofstream f(tmp, std::ios::trunc);
     if (!f) return false;
-    f << "MAGGOT_SAVE 5\n";
+    f << "MAGGOT_SAVE 6\n";
     f << "coins " << coins << "\n";
     f << "gear " << (int)weapon << " " << (int)armor << " " << backpack << "\n";
     f << "armors " << (int)armorSlots[0] << " " << (int)armorSlots[1] << " " << (int)armorSlots[2] << "\n";
@@ -202,39 +202,89 @@ bool Profile::load(const std::string& path) {
     Profile def;
     *this = def;
     stash.clear();
+    int rawArmor = -1;
     while (f >> key) {
         if (key == "coins") f >> coins;
-        else if (key == "gear") { int w, a; f >> w >> a >> backpack; weapon = (WeaponId)std::clamp(w, 0, (int)WPN_COUNT - 1); armor = (ArmorId)std::clamp(a, 0, (int)ARM_COUNT - 1); }
-        else if (key == "armors") { int h = 0, b = 0, r = 0; f >> h >> b >> r; armorSlots[0] = (ArmorId)std::clamp(h, 0, (int)ARM_COUNT - 1); armorSlots[1] = (ArmorId)std::clamp(b, 0, (int)ARM_COUNT - 1); armorSlots[2] = (ArmorId)std::clamp(r, 0, (int)ARM_COUNT - 1); }
-        else if (key == "ammo") { for (int i = 0; i < AMMO_COUNT; ++i) f >> ammo[i]; }
-        else if (key == "meds") f >> bandages >> medkits;
+        else if (key == "gear") {
+            int w = 0, a = 0;
+            f >> w >> a >> backpack;
+            weapon = (WeaponId)std::clamp(w, 0, (int)WPN_COUNT - 1);
+            armor = (ArmorId)std::clamp(a, 0, (int)ARM_COUNT - 1);
+            rawArmor = a;
+        } else if (key == "armors") {
+            int h = 0, b = 0, r = 0;
+            f >> h >> b >> r;
+            armorSlots[ASL_HELMET] = (ArmorId)std::clamp(h, 0, (int)ARM_COUNT - 1);
+            armorSlots[ASL_BODY] = (ArmorId)std::clamp(b, 0, (int)ARM_COUNT - 1);
+            armorSlots[ASL_RIG] = (ArmorId)std::clamp(r, 0, (int)ARM_COUNT - 1);
+        } else if (key == "ammo") {
+            for (int i = 0; i < AMMO_COUNT; ++i) f >> ammo[i];
+        } else if (key == "meds") f >> bandages >> medkits;
         else if (key == "stats") f >> extracted >> kills >> lootValue >> factoryExtracts >> bossKills >> raids >> deaths >> xp;
         else if (key == "settings") f >> settings.volume >> settings.muted >> settings.shake >> settings.fullscreen;
         else if (key == "autofire") { int v = 1; f >> v; settings.autofire = v != 0; }
         else if (key == "missions") for (int i = 0; i < 5; ++i) { int v = 0; f >> v; missionClaimed[i] = v != 0; }
         else if (key == "owned") {
-            for (bool& v : weaponOwned) { int n = 0; f >> n; v = n != 0; }
-            for (bool& v : armorOwned) { int n = 0; f >> n; v = n != 0; }
-            for (bool& v : bagOwned) { int n = 0; f >> n; v = n != 0; }
+            if (version >= 5) {
+                for (bool& v : weaponOwned) { int n = 0; f >> n; v = n != 0; }
+                for (bool& v : armorOwned) { int n = 0; f >> n; v = n != 0; }
+                for (bool& v : bagOwned) { int n = 0; f >> n; v = n != 0; }
+            } else {
+                // v2-v4 stored 5 weapon, 4 body armour and 4 backpack flags.
+                bool ow[5]{}, oa[4]{}, ob[4]{};
+                for (bool& v : ow) { int n = 0; f >> n; v = n != 0; }
+                for (bool& v : oa) { int n = 0; f >> n; v = n != 0; }
+                for (bool& v : ob) { int n = 0; f >> n; v = n != 0; }
+                for (int i = 0; i < 5; ++i) weaponOwned[i] = ow[i];
+                armorOwned[ARM_NONE] = oa[0];
+                armorOwned[ARM_LIGHT] = oa[1];
+                armorOwned[ARM_PLATE] = oa[2];
+                armorOwned[ARM_CARAPACE] = oa[3];
+                for (int i = 0; i < 4; ++i) bagOwned[i] = ob[i];
+            }
+        } else if (key == "item") {
+            int id = 0, n = 0;
+            f >> id >> n;
+            if (id >= 0 && id < IT_COUNT && n > 0) addItem((ItemId)id, n);
+        } else {
+            std::string rest;
+            std::getline(f, rest);
         }
-        else if (key == "item") { int id, n; f >> id >> n; if (id >= 0 && id < IT_COUNT && n > 0) addItem((ItemId)id, n); }
-        else { std::string rest; std::getline(f, rest); }
     }
     coins = std::clamp(coins, 0, 100000000);
     backpack = std::clamp(backpack, 0, 3);
+    if (version == 5) {
+        // v5 saves written before the v4->v5 ownership fix may have their
+        // owned flags corrupted.  Restore the legacy item set once so an old
+        // save can still swap between the gear it used to have; new v6 saves
+        // keep normal ownership.
+        for (int i = 1; i <= 4; ++i) weaponOwned[i] = true;
+        armorOwned[ARM_LIGHT] = true;
+        armorOwned[ARM_PLATE] = true;
+        armorOwned[ARM_CARAPACE] = true;
+        for (int i = 0; i < 4; ++i) bagOwned[i] = true;
+    }
     if (version < 5) {
+        // v4 body armour ids 1/2/3 became the new body-armour ids 5/6/7.
+        ArmorId body = ARM_NONE;
+        if (rawArmor == 1) body = ARM_LIGHT;
+        else if (rawArmor == 2) body = ARM_PLATE;
+        else if (rawArmor >= 3) body = ARM_CARAPACE;
         for (int i = 0; i < ASL_COUNT; ++i) armorSlots[i] = ARM_NONE;
-        armorSlots[ASL_BODY] = armor;
+        armorSlots[ASL_BODY] = body;
+    }
+    // Drop any item that sits in the wrong slot (e.g. a helmet saved in the
+    // body slot by an older build).
+    for (int i = 0; i < ASL_COUNT; ++i) {
+        ArmorId id = armorSlots[i];
+        if (id != ARM_NONE && (int)armorSlot(id) != i) armorSlots[i] = ARM_NONE;
     }
     // Starters and the currently equipped set must always be usable.
     weaponOwned[WPN_PISTOL] = true;
     armorOwned[ARM_NONE] = true;
     bagOwned[0] = true;
     if (weapon >= 0 && weapon < WPN_COUNT) weaponOwned[(int)weapon] = true;
-    for (int i = 0; i < ASL_COUNT; ++i) {
-        armorOwned[(int)armorSlots[i]] = true;
-        if (armorSlots[i] == armor) armorOwned[(int)armor] = true;
-    }
+    for (int i = 0; i < ASL_COUNT; ++i) armorOwned[(int)armorSlots[i]] = true;
     bagOwned[backpack] = true;
     // Keep the legacy alias fields in sync with the slot table.
     helmet = armorSlots[ASL_HELMET];
