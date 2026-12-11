@@ -20,3 +20,13 @@ __pycache__/
 builds/
 build-win/
 build/pkg-*/
+
+# Android packaging folders (never upload these to GitHub)
+app/
+android/
+build-app/
+*.apk
+*.aab
+.gradle/
+local.properties
+.ndkbuild-*/

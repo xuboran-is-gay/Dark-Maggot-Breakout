@@ -42,6 +42,8 @@ public:
     float debugPlayerHp() const { return player_.hp; }
     void debugSetMapOpen(bool open);
     void debugSetPaused(bool paused);
+    bool onExtract() const { return extractIndex_ >= 0; }
+    bool nearLoot() const { return searchIndex_ >= 0; }
 
 private:
     struct Player {

@@ -139,6 +139,11 @@ bool Game::init(const GameOptions& opts) {
         SDL_SetWindowFullscreen(window_, SDL_WINDOW_FULLSCREEN_DESKTOP);
     }
 
+    // Device detection + control mode resolution.
+    device_ = detectDevice();
+    applyControlMode();
+    setupAdaptiveViewport();
+
     if (opts_.keydebug) {
         std::fprintf(stderr, "keydebug: driver=%s text_input=%d\n",
                      SDL_GetCurrentVideoDriver(), SDL_IsTextInputActive());
@@ -158,6 +163,14 @@ int Game::run() {
         SDL_RenderPresent(renderer_);
         bool ok = screenshotSave();
         return ok ? 0 : 1;
+    }
+
+    // First-launch tutorial: show once per profile unless already seen.
+    if (!profile_.settings.tutorialSeen) {
+        tutorialStep_ = 0;
+        tutorialOpen_ = true;
+        profile_.settings.tutorialSeen = true;
+        saveGame(true);
     }
 
     u64 last = SDL_GetPerformanceCounter();
@@ -198,6 +211,8 @@ int Game::run() {
                 input_.released = true;
             } else if (e.type == SDL_MOUSEWHEEL) {
                 input_.wheel += e.wheel.y;
+            } else if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP) {
+                handleTouch(e);
             } else if (e.type == SDL_KEYDOWN) {
                 SDL_Scancode sc = e.key.keysym.scancode;
                 if (opts_.keydebug) {
@@ -237,6 +252,10 @@ int Game::run() {
                 }
                 input_.keysDown.erase(e.key.keysym.sym);
                 input_.keysDown.erase(SDL_GetKeyFromScancode(sc));
+            } else if (e.type == SDL_WINDOWEVENT &&
+                       (e.window.event == SDL_WINDOWEVENT_SIZE_CHANGED ||
+                        e.window.event == SDL_WINDOWEVENT_RESIZED)) {
+                handleResize((int)e.window.data1, (int)e.window.data2);
             } else if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_FOCUS_LOST) {
                 // Do not wipe held movement keys here.  On Wayland/X11 the
                 // pointer can keep moving/aiming while keyboard focus is
@@ -289,6 +308,10 @@ void Game::update(float dt) {
     }
 
     if (input_.keyHit(SDL_SCANCODE_ESCAPE)) {
+        if (screen_ == Screen::LOADOUT && confirmBuy_) {
+            confirmBuy_ = false; confirmBuyId_ = -1; confirmBuyKind_ = 0;
+            return;
+        }
         if (screen_ == Screen::LOADOUT) {
             loadoutConfigured_ = true;
             setScreen(Screen::DEPLOY);
@@ -325,6 +348,8 @@ void Game::render() {
     }
 
     drawNotices();
+    if (tutorialOpen_) drawTutorial();
+    if (touchMode_) drawTouchOverlay();
     if (!screenshotMode_ && screen_ != Screen::RAID) {
         ui_.cursor(false, input_.mouse);
     }
@@ -620,6 +645,18 @@ bool Game::screenshotSetup() {
         screen_ = Screen::SHOP;
     } else if (shot == "settings") {
         screen_ = Screen::SETTINGS;
+    } else if (shot == "settings_touch" || shot == "raid_touch") {
+        profile_.settings.control = ControlMode::TOUCH;
+        touchMode_ = true;
+        if (shot == "settings_touch") {
+            screen_ = Screen::SETTINGS;
+        } else {
+            deployMap_ = std::clamp(opts_.map, 0, 2);
+            raidSeed_ = opts_.seed ? opts_.seed : 0xA11CE;
+            if (!raid_.start(deployMap_, raidSeed_, profile_)) return false;
+            raid_.debugPrepareShot();
+            screen_ = Screen::RAID;
+        }
     } else if (shot == "raid" || shot == "knife") {
         deployMap_ = std::clamp(opts_.map, 0, 2);
         raidSeed_ = opts_.seed ? opts_.seed : 0xA11CE;
@@ -691,4 +728,220 @@ void Game::shutdown() {
     if (renderer_) { SDL_DestroyRenderer(renderer_); renderer_ = nullptr; }
     if (window_) { SDL_DestroyWindow(window_); window_ = nullptr; }
     SDL_Quit();
+}
+
+DeviceKind Game::detectDevice() const {
+    // Android always has a touchscreen.  Pick phone vs tablet from the
+    // logical viewport aspect (portrait/taller screens read as phones).
+#if defined(__ANDROID__)
+    float aspect = VIEW_W / VIEW_H;
+    return (aspect < 1.5f) ? DeviceKind::PHONE : DeviceKind::TABLET;
+#else
+    // Desktop: even if a touch device is attached (2-in-1 laptop etc.) we
+    // still default to keyboard+mouse; the player can switch to touch in the
+    // settings menu.  SDL doesn't expose "has physical keyboard" portably.
+    return DeviceKind::DESKTOP;
+#endif
+}
+
+ControlMode Game::effectiveControl() const {
+    if (profile_.settings.control == ControlMode::KEYBOARD) return ControlMode::KEYBOARD;
+    if (profile_.settings.control == ControlMode::TOUCH) return ControlMode::TOUCH;
+    // AUTO: touch devices default to touch, desktop defaults to keyboard+mouse.
+    DeviceKind d = device_;
+    return (d == DeviceKind::PHONE || d == DeviceKind::TABLET) ? ControlMode::TOUCH
+                                                               : ControlMode::KEYBOARD;
+}
+
+void Game::applyControlMode() {
+    touchMode_ = (effectiveControl() == ControlMode::TOUCH);
+    setupInputForControl();
+}
+
+void Game::setupInputForControl() {
+    // Input mapping (joysticks / touch buttons) is fed into Input by the
+    // touch layer; here we just record the resolved mode.
+    (void)0;
+}
+
+// Adaptive viewport: the game is authored at 1280x800.  By default we render
+// that at the window's real resolution, centered (SDL's logical size
+// letterboxes to keep the aspect ratio on any window / phone).  A manual
+// uiScale (0.5..2.0) instead re-anchors the logical size so the UI renders
+// larger or smaller while staying centered.
+void Game::setupAdaptiveViewport() {
+    if (!renderer_) return;
+    float s = profile_.settings.uiScale;
+    int lw = (int)VIEW_W, lh = (int)VIEW_H;
+    if (s > 0.01f) {
+        s = std::clamp(s, .4f, 3.f);
+        lw = (int)(VIEW_W * s);
+        lh = (int)(VIEW_H * s);
+    }
+    SDL_RenderSetLogicalSize(renderer_, lw, lh);
+}
+
+void Game::handleResize(int w, int h) {
+    (void)w; (void)h;
+    // Keep the logical size anchored; SDL centers/letterboxes the 1280x800
+    // viewport inside the new window size.  Input coordinates are converted
+    // per-event via SDL_RenderWindowToLogical, so no other work is required.
+    setupAdaptiveViewport();
+}
+
+// Button layout shared by touch hit-testing and the overlay renderer.
+// Buttons live along the right and bottom edges of the logical viewport.
+struct TouchBtns {
+    Rect fire, backpack, knife, reload, med1, med2, light, sprint;
+    Rect search, extract; // context buttons, usually hidden (raid only)
+};
+static TouchBtns touchButtons() {
+    TouchBtns b;
+    float s = 60.f;
+    b.fire     = Rect{VIEW_W - 86, VIEW_H - 100, s, s};
+    b.backpack = Rect{VIEW_W - 96, 120, s, s};
+    b.knife    = Rect{VIEW_W - 150, 120, s, s};
+    b.reload   = Rect{VIEW_W - 96, 190, s, s};
+    b.med1     = Rect{VIEW_W - 150, 190, s, s};
+    b.med2     = Rect{VIEW_W - 150, 260, s, s};
+    b.light    = Rect{VIEW_W - 96, 260, s, s};
+    b.sprint   = Rect{170, VIEW_H - 92, s, s};
+    // Context buttons pop up above the fire button (raid).
+    b.search   = Rect{VIEW_W - 210, VIEW_H - 100, s, s};
+    b.extract  = Rect{VIEW_W - 280, VIEW_H - 100, s, s};
+    return b;
+}
+
+// Map an SDL normalized finger position (0..1 in window space) into the
+// logical viewport (VIEW_W x VIEW_H).  Uses the same rectangle math SDL uses
+// internally for logical-size letterboxing.
+static Vec2 fingerToLogical(SDL_Renderer* r, float fx, float fy) {
+    int ww, wh, lw, lh;
+    SDL_GetRendererOutputSize(r, &ww, &wh);
+    SDL_RenderGetLogicalSize(r, &lw, &lh);
+    if (ww <= 0 || wh <= 0 || lw <= 0 || lh <= 0) return {fx * VIEW_W, fy * VIEW_H};
+    // Compute the centered letterbox rect in window pixels.
+    float sx = (float)ww / (float)lw, sy = (float)wh / (float)lh;
+    float scale = std::min(sx, sy);
+    float ox = ((float)ww - scale * lw) * .5f;
+    float oy = ((float)wh - scale * lh) * .5f;
+    float wx = fx * ww, wy = fy * wh;
+    return {(wx - ox) / scale, (wy - oy) / scale};
+}
+
+void Game::handleTouch(SDL_Event& e) {
+    if (!touchMode_) return;
+    switch (e.type) {
+        case SDL_FINGERDOWN: {
+            Vec2 p = fingerToLogical(renderer_, e.tfinger.x, e.tfinger.y);
+            TouchBtns b = touchButtons();
+            // Buttons take priority over joysticks.
+            if (b.fire.contains(p)) {
+                if (touchAim_ == -1) { touchAim_ = e.tfinger.fingerId; aimOrigin_ = p; aimCur_ = p; }
+                touchFire_ = true;
+                break;
+            }
+            if (b.sprint.contains(p)) { input_.sprintHeld = true; break; }
+            if (b.backpack.contains(p)) { input_.backpackPressed = true; break; }
+            if (b.knife.contains(p)) { input_.knifePressed = true; break; }
+            if (b.reload.contains(p)) { input_.reloadPressed = true; break; }
+            if (b.med1.contains(p)) { input_.med1Pressed = true; break; }
+            if (b.med2.contains(p)) { input_.med2Pressed = true; break; }
+            if (b.light.contains(p)) { input_.lightPressed = true; break; }
+            if (b.search.contains(p)) { input_.interactPressed = true; break; }
+            if (b.extract.contains(p)) { input_.extractPressed = true; break; }
+            // Otherwise joystick by screen half.
+            if (e.tfinger.x < 0.5f && touchMove_ == -1) {
+                touchMove_ = e.tfinger.fingerId;
+                moveOrigin_ = p;
+                moveCur_ = p;
+            } else if (touchAim_ == -1) {
+                touchAim_ = e.tfinger.fingerId;
+                aimOrigin_ = p;
+                aimCur_ = p;
+                touchFire_ = true;
+            }
+            break;
+        }
+        case SDL_FINGERMOTION: {
+            Vec2 p = fingerToLogical(renderer_, e.tfinger.x, e.tfinger.y);
+            if (e.tfinger.fingerId == touchMove_) moveCur_ = p;
+            else if (e.tfinger.fingerId == touchAim_) aimCur_ = p;
+            break;
+        }
+        case SDL_FINGERUP: {
+            if (e.tfinger.fingerId == touchMove_) {
+                touchMove_ = -1;
+                input_.sprintHeld = false;
+            } else if (e.tfinger.fingerId == touchAim_) {
+                touchAim_ = -1;
+                touchFire_ = false;
+            }
+            break;
+        }
+        default: break;
+    }
+}
+
+// Render the touch controls and feed the resolved values into the current
+// frame's Input so Raid / menu screens can consume them uniformly.
+void Game::drawTouchOverlay() {
+    if (!touchMode_) return;
+    TouchBtns b = touchButtons();
+    // Left joystick.
+    if (touchMove_ != -1) {
+        Vec2 delta = moveCur_ - moveOrigin_;
+        float dl = length(delta);
+        float maxR = 52.f;
+        float m = dl > maxR ? maxR / dl : 1.f;
+        input_.moveAxis = delta * m / maxR;
+        input_.moveActive = true;
+        ui_.fill(Rect{moveOrigin_.x - 56, moveOrigin_.y - 56, 112, 112}, Col(255, 255, 255, 20));
+        ui_.fill(Rect{moveOrigin_.x - 30, moveOrigin_.y - 30, 60, 60}, Col(255, 255, 255, 30));
+        Vec2 knob = moveOrigin_ + delta * m;
+        ui_.fill(Rect{knob.x - 20, knob.y - 20, 40, 40}, Col(255, 255, 255, 80));
+    } else {
+        input_.moveActive = false;
+        input_.moveAxis = {0, 0};
+    }
+    // Right joystick / aim + fire.
+    if (touchAim_ != -1) {
+        Vec2 delta = aimCur_ - aimOrigin_;
+        float dl = length(delta);
+        float maxR = 52.f;
+        float m = dl > maxR ? maxR / dl : 1.f;
+        if (dl > 8.f) {
+            input_.aimActive = true;
+            input_.aimDir = delta / dl;
+        }
+        input_.fire = touchFire_;
+        ui_.fill(Rect{aimOrigin_.x - 56, aimOrigin_.y - 56, 112, 112}, Col(255, 255, 255, 18));
+        ui_.fill(Rect{aimOrigin_.x - 30, aimOrigin_.y - 30, 60, 60}, Col(255, 255, 255, 26));
+        Vec2 knob = aimOrigin_ + delta * m;
+        ui_.fill(Rect{knob.x - 20, knob.y - 20, 40, 40}, Col(255, 120, 100, 120));
+    } else {
+        input_.aimActive = false;
+        input_.fire = false;
+    }
+
+    // Persistent action buttons.
+    auto btn = [&](Rect r, const char* label, Col col, bool fill = true) {
+        ui_.fill(r, Col(0, 0, 0, 120));
+        if (fill) ui_.fill(Rect{r.x + 3, r.y + 3, r.w - 6, r.h - 6}, col);
+        ui_.text(label, r.x + r.w * .5f, r.y + r.h * .5f, 12, C_WHITE, ALIGN_CENTER);
+    };
+    btn(b.fire,     "开火", Col(190, 70, 55, 200));
+    btn(b.backpack, "包",   Col(80, 110, 150, 200));
+    btn(b.knife,    "刀",   Col(140, 150, 150, 200));
+    btn(b.reload,   "换",   Col(160, 140, 60, 200));
+    btn(b.med1,     "绷",   Col(120, 160, 80, 200));
+    btn(b.med2,     "针",   Col(120, 160, 80, 200));
+    btn(b.light,    "光",   Col(210, 200, 120, 200));
+    btn(b.sprint,   "跑",   Col(80, 130, 200, 200));
+
+    // Context search / extract buttons during a raid.
+    if (screen_ == Screen::RAID) {
+        if (raid_.onExtract()) btn(b.extract, "撤离", Col(60, 150, 90, 210));
+        else if (raid_.nearLoot()) btn(b.search, "搜索", Col(210, 180, 80, 210));
+    }
 }

@@ -22,12 +22,37 @@ struct Input {
     std::unordered_set<SDL_Keycode> keysHit;
     const Uint8* state = nullptr;
 
+    // ---- touch layer (filled by Game's touch handling when in touch mode) ----
+    Vec2 moveAxis{0.f, 0.f};      // left-joystick unit vector (length <= 1)
+    bool moveActive = false;      // left joystick is being touched
+    Vec2 aimDir{0.f, 0.f};        // right-joystick aim direction (unit), if aimActive
+    bool aimActive = false;       // right joystick is being touched / aimed
+    bool fire = false;            // right-joystick held => firing
+    bool knifePressed = false;    // edge: V pressed this frame
+    bool reloadPressed = false;   // edge: R pressed this frame
+    bool backpackPressed = false; // edge: Tab pressed this frame
+    bool med1Pressed = false;     // edge: med 1 pressed this frame
+    bool med2Pressed = false;     // edge: med 2 pressed this frame
+    bool interactPressed = false; // edge: context search/extract pressed this frame
+    bool extractPressed = false;  // edge: extract (E) pressed this frame
+    bool sprintHeld = false;      // persistent: sprint button held
+    bool lightPressed = false;    // edge: flashlight toggled this frame
+
     void beginFrame() {
         pressed = false;
         released = false;
         wheel = 0;
         hit.fill(false);
         keysHit.clear();
+        knifePressed = false;
+        reloadPressed = false;
+        backpackPressed = false;
+        med1Pressed = false;
+        med2Pressed = false;
+        interactPressed = false;
+        extractPressed = false;
+        lightPressed = false;
+        // sprint / joysticks persist across frames (only cleared on finger-up).
     }
     // SDL's keyboard-state array is indexed by physical scancode.  Some
     // layouts / remote desktops report letter keys only through keycodes, so

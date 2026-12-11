@@ -40,7 +40,9 @@ shots: $(TARGET)
 	./$(TARGET) --shot shop_bag docs/screens/shop_bag.bmp
 	./$(TARGET) --shot shop_supply docs/screens/shop_supply.bmp
 	./$(TARGET) --shot settings docs/screens/settings.bmp
+	./$(TARGET) --shot settings_touch docs/screens/settings_touch.bmp
 	./$(TARGET) --map 0 --shot raid docs/screens/raid.bmp
+	./$(TARGET) --map 0 --shot raid_touch docs/screens/raid_touch.bmp
 	./$(TARGET) --map 0 --shot knife docs/screens/knife.bmp
 	./$(TARGET) --map 0 --shot map docs/screens/map.bmp
 	./$(TARGET) --map 0 --shot pause docs/screens/pause.bmp

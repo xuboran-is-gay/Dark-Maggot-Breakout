@@ -327,9 +327,11 @@ void Raid::update(float dt, Input& in, Audio& audio) {
         if (mapOpen_) mapOpen_ = false;
         else if (!playerDead_) paused_ = !paused_;
     }
-    if (in.keyHit(SDL_SCANCODE_TAB) && !playerDead_ && !paused_) {
-        mapOpen_ = !mapOpen_;
-        audio.play(SFX_UI_CLICK, .6f);
+    if (in.keyHit(SDL_SCANCODE_TAB) || in.backpackPressed) {
+        if (!playerDead_ && !paused_) {
+            mapOpen_ = !mapOpen_;
+            audio.play(SFX_UI_CLICK, .6f);
+        }
     }
     if (paused_ || mapOpen_) return;
 
@@ -385,29 +387,38 @@ void Raid::updatePlayer(float dt, Input& in, Audio& audio) {
         }
     }
 
-    // Aim follows the mouse in world space.
-    Vec2 aim = in.mouse + camera_;
-    if (length(aim - player_.pos) > 4.f) player_.angle = angleOf(aim - player_.pos);
+    // Aim: touch right-joystick sets a direction; otherwise the mouse.
+    if (in.aimActive && length(in.aimDir) > .1f) {
+        player_.angle = angleOf(in.aimDir);
+    } else {
+        Vec2 aim = in.mouse + camera_;
+        if (length(aim - player_.pos) > 4.f) player_.angle = angleOf(aim - player_.pos);
+    }
 
-    if (in.keyHit(SDL_SCANCODE_V)) toggleKnife(audio);
-    if (in.keyHit(SDL_SCANCODE_R) && !player_.reloading) startReload(audio);
-    if (in.keyHit(SDL_SCANCODE_1)) useMed(1, audio);
-    if (in.keyHit(SDL_SCANCODE_2)) useMed(2, audio);
-    if (in.keyHit(SDL_SCANCODE_F)) {
+    if (in.keyHit(SDL_SCANCODE_V) || in.knifePressed) toggleKnife(audio);
+    if ((in.keyHit(SDL_SCANCODE_R) && !player_.reloading) || in.reloadPressed) startReload(audio);
+    if (in.keyHit(SDL_SCANCODE_1) || in.med1Pressed) useMed(1, audio);
+    if (in.keyHit(SDL_SCANCODE_2) || in.med2Pressed) useMed(2, audio);
+    if (in.keyHit(SDL_SCANCODE_F) || in.lightPressed) {
         player_.lightOn = !player_.lightOn;
         audio.play(SFX_UI_CLICK, .5f);
         toast(player_.lightOn ? "战术手电 已开启" : "战术手电 已关闭", C_MUTED);
     }
 
     Vec2 mv(0, 0);
-    if (in.key(SDL_SCANCODE_W) || in.key(SDL_SCANCODE_UP)) mv.y -= 1;
-    if (in.key(SDL_SCANCODE_S) || in.key(SDL_SCANCODE_DOWN)) mv.y += 1;
-    if (in.key(SDL_SCANCODE_A) || in.key(SDL_SCANCODE_LEFT)) mv.x -= 1;
-    if (in.key(SDL_SCANCODE_D) || in.key(SDL_SCANCODE_RIGHT)) mv.x += 1;
+    if (in.moveActive) {
+        mv = in.moveAxis;
+    } else {
+        if (in.key(SDL_SCANCODE_W) || in.key(SDL_SCANCODE_UP)) mv.y -= 1;
+        if (in.key(SDL_SCANCODE_S) || in.key(SDL_SCANCODE_DOWN)) mv.y += 1;
+        if (in.key(SDL_SCANCODE_A) || in.key(SDL_SCANCODE_LEFT)) mv.x -= 1;
+        if (in.key(SDL_SCANCODE_D) || in.key(SDL_SCANCODE_RIGHT)) mv.x += 1;
+    }
     float ml = length(mv);
     if (ml > .01f) mv = mv / ml;
 
-    bool wantSprint = in.key(SDL_SCANCODE_LSHIFT) && ml > .01f && player_.healT <= 0 && !player_.reloading;
+    bool wantSprint = (in.key(SDL_SCANCODE_LSHIFT) || in.sprintHeld) && ml > .01f &&
+                      player_.healT <= 0 && !player_.reloading;
     bool sprinting = wantSprint && player_.sprintLock <= 0 && player_.stamina > 2.f;
     if (sprinting) {
         player_.stamina -= 30.f * dt;
@@ -460,7 +471,7 @@ void Raid::updatePlayer(float dt, Input& in, Audio& audio) {
         if (decals_.size() > 260) decals_.erase(decals_.begin(), decals_.begin() + 40);
     }
 
-    bool trigger = (autofire_ ? (in.down || in.pressed) : in.pressed) &&
+    bool trigger = (autofire_ ? ((in.down || in.pressed) || in.fire) : (in.pressed || in.fire)) &&
                    player_.healT <= 0 && !player_.reloading;
     if (trigger) {
         if (player_.fireCd <= 0) {
@@ -1055,7 +1066,7 @@ void Raid::interact(float dt, Input& in, Audio& audio) {
         extractIndex_ = onExtract;
         searchIndex_ = -1;
         searchProgress_ = 0;
-        if (in.key(SDL_SCANCODE_E)) {
+        if (in.key(SDL_SCANCODE_E) || in.extractPressed) {
             extractProgress_ += dt / 3.f;
             if (extractProgress_ >= 1.f) {
                 extractProgress_ = 1.f;
@@ -1089,7 +1100,7 @@ void Raid::interact(float dt, Input& in, Audio& audio) {
     }
     LootBox& b = boxes_[(size_t)best];
     if (!b.discovered && pointVisible(b.pos)) b.discovered = true;
-    bool holding = in.key(SDL_SCANCODE_E) && length(player_.vel) < 55.f;
+    bool holding = (in.key(SDL_SCANCODE_E) || in.interactPressed) && length(player_.vel) < 55.f;
     if (holding) {
         searchProgress_ += dt / .95f;
         if (searchProgress_ >= 1.f) {

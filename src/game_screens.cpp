@@ -394,7 +394,7 @@ void Game::drawLoadout() {
                               " · " + ammoShort(w.ammo);
             Rect r = card(72.f, 174.f + row * 54.f, w.name, sub, w.accent, owned, eq, "¥" + formatMoney(w.price));
             if (input_.released && r.contains(input_.pressPos)) {
-                if (!owned) notify("未拥有 · 去黑市购买", C_GOLD);
+                if (!owned) { confirmBuy_ = true; confirmBuyId_ = i; confirmBuyKind_ = 0; }
                 else if (!eq) {
                     profile_.weapon = (WeaponId)i;
                     saveGame(true);
@@ -416,7 +416,7 @@ void Game::drawLoadout() {
             if (a.slots > 0) sub += " · 容量 +" + std::to_string(a.slots) + "kg";
             Rect r = card(72.f, 174.f + row++ * 54.f, a.name, sub, a.accent, owned, eq, "¥" + formatMoney(a.price));
             if (input_.released && r.contains(input_.pressPos)) {
-                if (!owned) notify("未拥有 · 去黑市购买", C_GOLD);
+                if (!owned) { confirmBuy_ = true; confirmBuyId_ = i; confirmBuyKind_ = 1; }
                 else if (!eq) {
                     profile_.equip((ArmorId)i);
                     saveGame(true);
@@ -434,7 +434,7 @@ void Game::drawLoadout() {
                           "容量 " + std::to_string(b.capacity) + " kg",
                           b.accent, owned, eq, "¥" + formatMoney(b.price));
             if (input_.released && r.contains(input_.pressPos)) {
-                if (!owned) notify("未拥有 · 去黑市购买", C_GOLD);
+                if (!owned) { confirmBuy_ = true; confirmBuyId_ = i; confirmBuyKind_ = 2; }
                 else if (!eq) {
                     profile_.backpack = i;
                     saveGame(true);
@@ -518,6 +518,13 @@ void Game::drawLoadout() {
              pv.x + 16, 604, 10, C_MUTED);
     ui_.text("点击左侧已拥有的装备即可穿戴", pv.x + 16, 630, 10, C_ACCENT.withA(180));
 
+    if (ui_.chip({260, 700, 220, 38}, knifeRun_ ? "跑刀模式：开 · 无装备" : "跑刀模式：关 · 正常装备",
+                 knifeRun_, true, 12)) {
+        knifeRun_ = !knifeRun_;
+        saveGame(true);
+        notify(knifeRun_ ? "跑刀模式：只带蛆牙短刀出门" : "已关闭跑刀模式，恢复携带装备", C_GOLD);
+    }
+
     if (ui_.button({72, 700, 168, 38}, "返回", true, false, 14)) {
         loadoutConfigured_ = true;
         setScreen(Screen::DEPLOY);
@@ -529,6 +536,42 @@ void Game::drawLoadout() {
         setScreen(Screen::DEPLOY);
         saveGame(true);
         notify("配装已保存", C_ACCENT);
+        return;
+    }
+
+    // ---- unowned-equipment confirm + auto-buy dialog -------------------
+    if (confirmBuy_) {
+        ui_.fill(Rect{0, 0, VIEW_W, VIEW_H}, Col(0, 0, 0, 130));
+        Rect d{430, 270, 420, 220};
+        ui_.panel(d, Col(15, 21, 14, 248), C_BORDER, 12);
+        ui_.fillF(d.x, d.y, 4, d.h, C_GOLD);
+        ui_.text("黑市购买确认", d.x + 20, d.y + 18, 16, C_TEXT);
+        std::string name, cost;
+        const char* kindName = confirmBuyKind_ == 0 ? "武器" : (confirmBuyKind_ == 1 ? "护甲" : "背包");
+        if (confirmBuyKind_ == 0) { name = WEAPONS[confirmBuyId_].name; cost = formatMoney(WEAPONS[confirmBuyId_].price); }
+        else if (confirmBuyKind_ == 1) { name = ARMORS[confirmBuyId_].name; cost = formatMoney(ARMORS[confirmBuyId_].price); }
+        else { name = BACKPACKS[confirmBuyId_].name; cost = formatMoney(BACKPACKS[confirmBuyId_].price); }
+        ui_.wrapped(std::string("这件") + kindName + "「" + name + "」尚未拥有。",
+                    d.x + 20, d.y + 58, 13, C_MUTED, d.w - 40, 2);
+        ui_.text("是否以 ¥" + cost + " 从黑市购买并装备？", d.x + 20, d.y + 96, 14, C_GOLD);
+        bool affordable = confirmBuyKind_ == 0 ? profile_.coins >= WEAPONS[confirmBuyId_].price
+                       : (confirmBuyKind_ == 1 ? profile_.coins >= ARMORS[confirmBuyId_].price
+                                               : profile_.coins >= BACKPACKS[confirmBuyId_].price);
+        if (!affordable) ui_.text("金币不足", d.x + 20, d.y + 126, 12, C_DANGER);
+        if (ui_.button({d.x + 20, d.y + 160, 180, 40}, affordable ? "确认购买" : "金币不足",
+                       affordable, false, 14)) {
+            if (confirmBuyKind_ == 0) buyWeapon((WeaponId)confirmBuyId_);
+            else if (confirmBuyKind_ == 1) buyArmor((ArmorId)confirmBuyId_);
+            else buyBackpack(confirmBuyId_);
+            confirmBuy_ = false; confirmBuyId_ = -1; confirmBuyKind_ = 0;
+        }
+        if (ui_.button({d.x + d.w - 200, d.y + 160, 180, 40}, "取消", true, false, 14)) {
+            confirmBuy_ = false; confirmBuyId_ = -1; confirmBuyKind_ = 0;
+        }
+        // ESC / 返回 also dismisses.
+        if (input_.keyHit(SDL_SCANCODE_ESCAPE) || input_.keyHit(SDL_SCANCODE_BACKSPACE)) {
+            confirmBuy_ = false; confirmBuyId_ = -1; confirmBuyKind_ = 0;
+        }
         return;
     }
 }
@@ -884,7 +927,8 @@ void Game::drawShop() {
 void Game::drawSettings() {
     drawBackdrop(time_, C_ACCENT2);
     drawTopBar(true, "设置", "舒适地当一条蛆");
-    Rect p{300, 106, 680, 620};
+    ui_.text("设置", 60, 28, 28, C_TEXT);
+    Rect p{300, 60, 680, 720};
     ui_.panel(p, Col(12, 18, 11, 234), C_BORDER, 12);
     ui_.fillF(p.x, p.y, 4, p.h, C_ACCENT2);
     ui_.text("音频", 328, 124, 12, C_MUTED);
@@ -929,17 +973,59 @@ void Game::drawSettings() {
         saveGame(true);
     }
     ui_.line({328, 392}, {952, 392}, C_BORDER, 1.f);
-    ui_.text("存档", 328, 410, 12, C_MUTED);
-    ui_.text("存档路径", 328, 438, 14, C_TEXT);
-    ui_.wrapped(savePath_.empty() ? "（本次运行未启用存档）" : savePath_, 440, 438, 11, C_MUTED, 500, 2);
-    ui_.text("游戏会在购买、结算、领取奖励与退出时自动保存。", 328, 474, 11, C_MUTED);
-    ui_.line({328, 508}, {952, 508}, C_BORDER, 1.f);
-    ui_.text("危险区域", 328, 524, 12, C_DANGER);
-    ui_.text("清空存档会重置金币、装备、仓库、任务与统计。", 328, 548, 12, C_MUTED);
+    // 操控 section: control mode, UI scale, tutorial replay.
+    ui_.text("操控", 328, 410, 12, C_MUTED);
+    ui_.text("控制方式", 328, 438, 16, C_TEXT);
+    {
+        const char* labels[3] = {"自动", "键鼠", "触屏"};
+        for (int i = 0; i < 3; ++i) {
+            bool active = (int)profile_.settings.control == i;
+            if (ui_.chip({520.f + i * 130.f, 432, 120, 30}, labels[i], active, true, 13)) {
+                profile_.settings.control = (ControlMode)i;
+                applyControlMode();
+                saveGame(true);
+            }
+        }
+    }
+    ui_.text("界面缩放", 328, 488, 16, C_TEXT);
+    if (ui_.button({520, 482, 38, 30}, "-", profile_.settings.uiScale > 0.4f, false, 16)) {
+        float s = profile_.settings.uiScale;
+        s = (s < .01f) ? 1.f : s;
+        s -= .1f;
+        profile_.settings.uiScale = std::max(0.f, s);
+        setupAdaptiveViewport();
+        saveGame(true);
+    }
+    ui_.bar({572, 492, 280, 8},
+            profile_.settings.uiScale < .01f ? 0.5f : (profile_.settings.uiScale - .4f) / 2.6f,
+            C_ACCENT, Col(8, 11, 8, 220), C_BORDER);
+    std::string scl = profile_.settings.uiScale < .01f ? "自动" :
+        (std::to_string((int)std::lround(profile_.settings.uiScale * 100)) + "%");
+    ui_.text(scl, 904, 486, 15, C_TEXT, ALIGN_RIGHT);
+    if (ui_.button({920, 482, 38, 30}, "+", profile_.settings.uiScale < 3.f, false, 16)) {
+        float s = profile_.settings.uiScale;
+        s = (s < .01f) ? 1.f : s;
+        s += .1f;
+        profile_.settings.uiScale = std::min(3.f, s);
+        setupAdaptiveViewport();
+        saveGame(true);
+    }
+    if (ui_.button({328, 524, 220, 34}, "重新观看新手教程", true, false, 13)) {
+        tutorialStep_ = 0;
+        tutorialOpen_ = true;
+    }
+    ui_.line({328, 572}, {952, 572}, C_BORDER, 1.f);
+    ui_.text("存档", 328, 588, 12, C_MUTED);
+    ui_.text("存档路径", 328, 612, 14, C_TEXT);
+    ui_.wrapped(savePath_.empty() ? "（本次运行未启用存档）" : savePath_, 440, 612, 11, C_MUTED, 500, 2);
+    ui_.text("游戏会在购买、结算、领取奖励与退出时自动保存。", 328, 648, 11, C_MUTED);
+    ui_.line({328, 680}, {952, 680}, C_BORDER, 1.f);
+    ui_.text("危险区域", 328, 696, 12, C_DANGER);
+    ui_.text("清空存档会重置金币、装备、仓库、任务与统计。", 328, 716, 12, C_MUTED);
     if (!confirmReset_) {
-        if (ui_.button({328, 580, 240, 40}, "清空存档", true, false, 14)) confirmReset_ = true;
+        if (ui_.button({328, 744, 240, 40}, "清空存档", true, false, 14)) confirmReset_ = true;
     } else {
-        if (ui_.button({328, 580, 240, 40}, "再次点击确认", true, false, 14)) {
+        if (ui_.button({328, 744, 240, 40}, "再次点击确认", true, false, 14)) {
             Settings keep = profile_.settings;
             profile_ = Profile{};
             profile_.settings = keep;
@@ -949,10 +1035,10 @@ void Game::drawSettings() {
             stashSel_ = -1;
             setScreen(Screen::HUB);
         }
-        if (ui_.button({584, 580, 160, 40}, "取消", true, false, 14)) confirmReset_ = false;
+        if (ui_.button({584, 744, 160, 40}, "取消", true, false, 14)) confirmReset_ = false;
     }
-    if (ui_.button({760, 580, 192, 40}, "返回主菜单", true, true, 14)) setScreen(Screen::HUB);
-    ui_.text("暗蛆突围 v0.1  ·  C++17 + SDL2  ·  全程程序化美术与音效", 640, 696, 10, C_MUTED, ALIGN_CENTER);
+    if (ui_.button({760, 744, 192, 40}, "返回主菜单", true, true, 14)) setScreen(Screen::HUB);
+    ui_.text("暗蛆突围 v0.1  ·  C++17 + SDL2  ·  全程程序化美术与音效", 640, 768, 10, C_MUTED, ALIGN_CENTER);
 }
 
 void Game::drawResult() {
@@ -1118,4 +1204,81 @@ void Game::buyBackpack(int b) {
     notify(alreadyOwned ? "已装备 " + std::string(def.name)
                         : "已购买并装备 " + std::string(def.name), C_GOLD);
     saveGame(true);
+}
+
+// First-launch / replay tutorial.  Steps adapt to the resolved control mode
+// so touch users get touch-specific instructions and keyboard users get the
+// keyboard instructions.  The player advances with the bound "next" action
+// (click / [空格] / tap), and closes on the last step, marking the tutorial
+// as seen.
+void Game::drawTutorial() {
+    if (tutorialStep_ < 0) { tutorialOpen_ = false; return; }
+    bool touch = touchMode_;
+
+    struct Step { const char* title; const char* body; };
+    // Keyboard/mouse track (desktop default).
+    static const Step kSteps[6] = {
+        {"欢迎来到暗蛆突围", "你是一条从下水道里爬出来的蛆，靠着从废墟里翻出来的家伙，"
+                            "去地图上捡物资、躲开敌蛆、活着撤离。"},
+        {"移动与瞄准", "按 W A S D 移动；鼠标移动瞄准。左键开火，按住左键连射，"
+                       "右键瞄准镜（有倍镜的枪）。"},
+        {"交互与搜刮", "靠近容器或尸体时，屏幕下方出现「搜索」提示，按 E 打开。"
+                       "靠近撤离点时按 E 撤离，把战利品带回仓库。"},
+        {"装备与补给", "按 Tab 或 B 打开背包；按 R 换弹；按 1 / 2 使用绷带和止痛针。"
+                       "V 键切换蛆牙短刀。"},
+        {"撤离规则", "撤离成功，物资入仓；中途死亡或主动撤离失败，本次战利品丢失。"
+                     "跑刀模式可只带刀出门，风险更低。"},
+        {"准备出发", "到「配装」界面确认武器、护甲与背包，然后开始潜入。"
+                     "祝你好运，小蛆。"},
+    };
+    // Touch track (phone / tablet / manual touch override).
+    static const Step tSteps[6] = {
+        {"欢迎来到暗蛆突围", "你是一条从下水道里爬出来的蛆，靠着从废墟里翻出来的家伙，"
+                            "去地图上捡物资、躲开敌蛆、活着撤离。"},
+        {"移动与瞄准", "屏幕左下角是移动摇杆，拖动它移动。右侧摇杆按住开火，"
+                       "拖动可改变开火方向。"},
+        {"交互与搜刮", "靠近容器或尸体时，屏幕下方出现「搜索」按钮，点它打开。"
+                       "靠近撤离点会弹出「撤离」按钮，点它撤离。"},
+        {"装备与补给", "屏幕右侧常驻有「背包」「换弹」「切刀」「吃药」按钮，"
+                       "随时点按。换弹按钮长按可强制换弹。"},
+        {"撤离规则", "撤离成功，物资入仓；中途死亡或主动撤离失败，本次战利品丢失。"
+                     "跑刀模式可只带刀出门，风险更低。"},
+        {"准备出发", "到「配装」界面确认武器、护甲与背包，然后开始潜入。"
+                     "祝你好运，小蛆。"},
+    };
+
+    const Step* st = touch ? tSteps : kSteps;
+    int last = 5;
+    const Step& s = st[tutorialStep_];
+
+    // Dimmed backdrop + centered panel.
+    ui_.fill(Rect{0, 0, VIEW_W, VIEW_H}, Col(0, 0, 0, 120));
+    Rect p{380, 200, 520, 360};
+    ui_.panel(p, Col(14, 20, 13, 244), C_BORDER, 12);
+    ui_.fillF(p.x, p.y, 4, p.h, touch ? C_ACCENT2 : C_ACCENT);
+    ui_.text(std::string("新手教程  ") + std::to_string(tutorialStep_ + 1) + "/" + std::to_string(last + 1),
+             p.x + 24, p.y + 22, 13, C_MUTED);
+    ui_.text(s.title, p.x + 24, p.y + 58, 22, C_TEXT);
+    ui_.wrapped(s.body, p.x + 24, p.y + 100, 14, C_MUTED, p.w - 48, 4);
+
+    // Prev / Next / Close.
+    Rect prev{p.x + 24, p.y + 300, 120, 38};
+    Rect next{p.x + p.w - 144, p.y + 300, 120, 38};
+    if (tutorialStep_ > 0) {
+        if (ui_.button(prev, "上一步", true, false, 14)) { --tutorialStep_; }
+    }
+    if (tutorialStep_ < last) {
+        if (ui_.button(next, "下一步  ", true, false, 14)) { ++tutorialStep_; }
+    } else {
+        if (ui_.button(next, "开始游戏", true, false, 14)) {
+            tutorialOpen_ = false;
+            profile_.settings.tutorialSeen = true;
+            saveGame(true);
+        }
+    }
+    // A click anywhere outside also advances; the keyboard path is 空格/回车.
+    if (!touch && (input_.keyHit(SDL_SCANCODE_SPACE) || input_.keyHit(SDL_SCANCODE_RETURN))) {
+        if (tutorialStep_ < last) ++tutorialStep_;
+        else { tutorialOpen_ = false; profile_.settings.tutorialSeen = true; saveGame(true); }
+    }
 }

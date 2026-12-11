@@ -161,7 +161,7 @@ bool Profile::save(const std::string& path) const {
     std::string tmp = path + ".tmp";
     std::ofstream f(tmp, std::ios::trunc);
     if (!f) return false;
-    f << "MAGGOT_SAVE 6\n";
+    f << "MAGGOT_SAVE 7\n";
     f << "coins " << coins << "\n";
     f << "gear " << (int)weapon << " " << (int)armor << " " << backpack << "\n";
     f << "armors " << (int)armorSlots[0] << " " << (int)armorSlots[1] << " " << (int)armorSlots[2] << "\n";
@@ -173,6 +173,9 @@ bool Profile::save(const std::string& path) const {
       << " " << bossKills << " " << raids << " " << deaths << " " << xp << "\n";
     f << "settings " << settings.volume << " " << settings.muted << " " << settings.shake << " " << settings.fullscreen << "\n";
     f << "autofire " << (settings.autofire ? 1 : 0) << "\n";
+    f << "ctrl " << (int)settings.control << " " << settings.uiScale << " "
+      << (settings.tutorialSeen ? 1 : 0) << " " << settings.deadzone << " "
+      << (settings.showJoysticks ? 1 : 0) << "\n";
     f << "missions";
     for (int i = 0; i < 5; ++i) f << " " << (missionClaimed[i] ? 1 : 0);
     f << "\n";
@@ -223,6 +226,16 @@ bool Profile::load(const std::string& path) {
         else if (key == "stats") f >> extracted >> kills >> lootValue >> factoryExtracts >> bossKills >> raids >> deaths >> xp;
         else if (key == "settings") f >> settings.volume >> settings.muted >> settings.shake >> settings.fullscreen;
         else if (key == "autofire") { int v = 1; f >> v; settings.autofire = v != 0; }
+        else if (key == "ctrl") {
+            int c = 0, tut = 0, joy = 1;
+            float scale = 0.f, dz = settings.deadzone;
+            f >> c >> scale >> tut >> dz >> joy;
+            settings.control = (ControlMode)std::clamp(c, 0, 2);
+            settings.uiScale = std::clamp(scale, 0.f, 3.f);
+            settings.tutorialSeen = tut != 0;
+            settings.deadzone = std::clamp(dz, 0.f, .6f);
+            settings.showJoysticks = joy != 0;
+        }
         else if (key == "missions") for (int i = 0; i < 5; ++i) { int v = 0; f >> v; missionClaimed[i] = v != 0; }
         else if (key == "owned") {
             if (version >= 5) {

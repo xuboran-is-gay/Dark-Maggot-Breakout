@@ -118,6 +118,23 @@ sudo dnf install SDL2
 
 ![任务](docs/screens/missions.png)
 
+## 操控、设备与自适应界面
+
+游戏会在启动时自动检测设备：**手机 / 平板**默认使用触屏布局，**电脑**默认使用键鼠。可在设置页手动切换（自动 / 键鼠 / 触屏），选择会写入存档。
+
+- **触屏布局**（`settings_touch`、`raid_touch` 截图）：
+  - 左侧虚拟摇杆移动，右侧虚拟摇杆按住开火、拖动调整开火方向。
+  - 屏幕右侧常驻动作键：开火、背包、切刀、换弹、绷带、止痛针、手电；左侧常驻冲刺键。
+  - 靠近容器/尸体时屏幕右下角出现“搜索”键，靠近撤离点时出现“撤离”键，点按即可搜索/撤离。
+  - 触屏布局下点击会直接作用于按钮，不会触发鼠标事件。
+- **自适应窗口**：窗口或屏幕尺寸变化时会自动按当前“界面缩放”重新适配（设置页可调 0.4×–3.0×）；竖屏手机、平板、桌面窗口都能正常铺满。
+- **新手教程**：首次启动会根据设备显示对应的按键/触屏教程；设置页“重新观看新手教程”可随时重看。
+- 配装终端的“跑刀模式”开关会直接决定本次潜入是否只带刀；准备界面和配装界面都保留了该开关。
+
+![触屏设置](docs/screens/settings_touch.png)
+
+![触屏封锁区](docs/screens/raid_touch.png)
+
 ## 构建细节
 
 ```text
@@ -160,6 +177,21 @@ make -f Makefile.mingw bundle
 ```
 
 默认使用本次构建的 `/home/noi/dsh/mingw64` 与 `/home/noi/dsh/sdl2-mingw`；可以用 `MINGW_BIN=`、`MINGW_SYSROOT=`、`SDL2_MINGW=` 覆盖。`bundle` 会把 `SDL2.dll`、`libwinpthread-1.dll` 和 `assets/font.bin` 复制到 `build-win/`。Windows 版运行 `maggot.exe` 时，当前目录应包含同目录的 `assets/font.bin`。
+
+## Android 构建
+
+安卓版与桌面版共用同一套 `src/` 代码：`detectDevice()` 用 `#if __ANDROID__` 自动进入触屏模式，其余逻辑完全一致。安卓构建源码放在 `app/`（Android Studio 工程）和 `android/`（镜像副本），这两个目录会被 `.gitignore` 忽略，不会上传仓库。
+
+```text
+app/jni/SDL/   完整 SDL2 2.30.8 源码（android 版游戏库依赖它）
+app/jni/src/   游戏源码副本 + android_main.cpp（导出 SDL_main）
+app/jni/CMakeLists.txt、app/jni/src/CMakeLists.txt
+```
+
+- 安卓入口是 `app/jni/src/android_main.cpp`：导出 `extern "C" SDL_main`，由 SDLActivity 通过 JNI 调用；启动时关闭了 `SDL_HINT_TOUCH_MOUSE_EVENTS`，让游戏自己的触屏层接管点击。
+- 字体 `assets/font.bin` 会复制到 `app/src/main/assets/` 与 `android/src/main/assets/`；游戏用相对路径 `assets/font.bin` 读取，SDL 会从 APK 资产里透明加载。
+- 游戏库由 NDK/CMake 编译为 `libmaggot.so`（链接 `SDL2-static`、`android`、`log`）。
+- 打包 APK 需要 Android Studio（或用 `gradlew`）：SDK 需含 platform 37 与 build-tools 36.0.0、NDK 30.0.16248370。仓库不生成 APK，由你自己打包。
 
 ## 已知范围
 

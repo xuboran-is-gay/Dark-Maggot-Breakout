@@ -59,6 +59,15 @@ private:
     void drawShop();
     void drawSettings();
     void drawResult();
+    void drawTutorial();
+
+    // Device / control-mode plumbing.
+    DeviceKind detectDevice() const;
+    ControlMode effectiveControl() const;
+    void applyControlMode();
+    void setupInputForControl();
+    void setupAdaptiveViewport();
+    void handleResize(int w, int h);
 
     void buyAmmo(AmmoId a);
     void buyMeds(int kind);
@@ -92,6 +101,27 @@ private:
     int loadoutTab_ = 0;
     bool raidKnife_ = false;
     bool resultKnife_ = false;
+    DeviceKind device_ = DeviceKind::DESKTOP;
+    bool touchMode_ = false;
+    bool tutorialOpen_ = false;
+    int tutorialStep_ = 0;
+    bool confirmBuy_ = false;      // auto-buy confirm dialog open
+    int confirmBuyId_ = -1;        // weapon / armor / backpack index pending confirm
+    int confirmBuyKind_ = 0;       // 0 weapon, 1 armor, 2 backpack
+
+    // ---- touch layer state ----
+    SDL_FingerID touchMove_ = -1;  // finger id driving the left joystick
+    SDL_FingerID touchAim_ = -1;   // finger id driving the right joystick
+    Vec2 moveOrigin_{0, 0};        // where the left joystick anchor was placed
+    Vec2 moveCur_{0, 0};           // current finger position on the left joystick
+    Vec2 aimOrigin_{0, 0};         // right joystick anchor
+    Vec2 aimCur_{0, 0};            // right joystick finger position
+    bool touchFire_ = false;       // right joystick held => firing
+    int touchBtnW_ = 0, touchBtnH_ = 0; // cached logical screen size for layout
+
+    // Device / control-mode plumbing.
+    void drawTouchOverlay();
+    void handleTouch(SDL_Event& e);
 
     int deployMap_ = 0;
     int stashSel_ = -1;

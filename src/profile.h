@@ -8,12 +8,23 @@ struct ItemStack {
     int count = 0;
 };
 
+// How the player wants to control the game.
+enum class ControlMode { AUTO = 0, KEYBOARD = 1, TOUCH = 2 };
+
+// Physical device the game is running on (detected at startup).
+enum class DeviceKind { DESKTOP = 0, PHONE = 1, TABLET = 2 };
+
 struct Settings {
     float volume = .8f;
     bool muted = false;
     bool shake = true;
     bool fullscreen = false;
     bool autofire = true;
+    ControlMode control = ControlMode::AUTO;  // 0 auto, 1 keyboard+mouse, 2 touch
+    float uiScale = 0.f;                       // 0 = auto (fit window), else multiplier
+    bool tutorialSeen = false;                 // has the player finished the intro tutorial
+    float deadzone = .18f;                     // touch joystick deadzone (0..1)
+    bool showJoysticks = true;                 // show virtual sticks when in touch mode
 };
 
 // Persistent save. Everything the player owns outside a raid lives here.
