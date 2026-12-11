@@ -117,6 +117,7 @@ private:
     Vec2 aimOrigin_{0, 0};         // right joystick anchor
     Vec2 aimCur_{0, 0};            // right joystick finger position
     bool touchFire_ = false;       // right joystick held => firing
+    SDL_FingerID touchMouseId_ = 0; // virtual finger id used by the mouse in touch mode
     int touchBtnW_ = 0, touchBtnH_ = 0; // cached logical screen size for layout
 
     // Device / control-mode plumbing.

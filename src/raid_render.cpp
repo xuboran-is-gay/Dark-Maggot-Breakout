@@ -457,6 +457,9 @@ void Raid::drawLighting(UI& ui, Visual& visual, Vec2 cam) {
 void Raid::drawHUD(UI& ui, Vec2 cam) {
     (void)cam;
     const MapDef& md = MAPS[mapIndex_];
+    // In touch mode the virtual joysticks and action buttons occupy the bottom
+    // corners, so lift the bottom HUD panels clear of them.
+    const int sh = touchHud ? 150 : 0;
     // Location / risk.
     ui.panel({24, 20, 360, 80}, Col(14, 19, 13, 228), C_BORDER, 8);
     ui.fillF(24, 20, 4, 80, md.accent);
@@ -489,66 +492,66 @@ void Raid::drawHUD(UI& ui, Vec2 cam) {
             1104, 50, 14, lootWeight_ > cap * .95f ? C_DANGER : C_TEXT);
 
     // Vital bars.
-    ui.panel({24, VIEW_H - 132, 348, 108}, Col(14, 19, 13, 232), C_BORDER, 8);
-    ui.text("生命", 40, VIEW_H - 124, 14, C_MUTED);
-    ui.text(std::to_string((int)std::ceil(player_.hp)) + " / 100", 356, VIEW_H - 124, 14, C_TEXT, ALIGN_RIGHT);
+    ui.panel({24, VIEW_H - sh - 132, 348, 108}, Col(14, 19, 13, 232), C_BORDER, 8);
+    ui.text("生命", 40, VIEW_H - sh - 124, 14, C_MUTED);
+    ui.text(std::to_string((int)std::ceil(player_.hp)) + " / 100", 356, VIEW_H - sh - 124, 14, C_TEXT, ALIGN_RIGHT);
     Col hpCol = player_.hp > 55 ? C_ACCENT : (player_.hp > 28 ? C_GOLD : C_DANGER);
-    ui.bar({40, VIEW_H - 104, 316, 10}, clamp01(player_.hp / 100.f), hpCol,
+    ui.bar({40, VIEW_H - sh - 104, 316, 10}, clamp01(player_.hp / 100.f), hpCol,
            Col(10, 8, 8, 220), C_BORDER);
-    ui.text(ARMORS[armor_].name + (helmet_ > ARM_NONE ? std::string(" / ") + ARMORS[helmet_].name : std::string("")) + (rig_ > ARM_NONE ? std::string(" / ") + ARMORS[rig_].name : std::string("")), 40, VIEW_H - 84, 11, C_MUTED);
+    ui.text(ARMORS[armor_].name + (helmet_ > ARM_NONE ? std::string(" / ") + ARMORS[helmet_].name : std::string("")) + (rig_ > ARM_NONE ? std::string(" / ") + ARMORS[rig_].name : std::string("")), 40, VIEW_H - sh - 84, 11, C_MUTED);
     ui.text(std::to_string((int)std::lround(player_.armorHp)) + " / " + std::to_string((int)player_.armorMax),
-            356, VIEW_H - 84, 13, player_.armorHp <= 0 ? C_DANGER : C_CYAN, ALIGN_RIGHT);
-    ui.bar({40, VIEW_H - 66, 316, 5}, player_.armorMax > 0 ? clamp01(player_.armorHp / player_.armorMax) : 0.f,
+            356, VIEW_H - sh - 84, 13, player_.armorHp <= 0 ? C_DANGER : C_CYAN, ALIGN_RIGHT);
+    ui.bar({40, VIEW_H - sh - 66, 316, 5}, player_.armorMax > 0 ? clamp01(player_.armorHp / player_.armorMax) : 0.f,
            C_CYAN, Col(10, 8, 8, 220), C_BORDER);
-    ui.text("体力", 40, VIEW_H - 49, 13, C_MUTED);
-    ui.bar({86, VIEW_H - 47, 270, 5}, clamp01(player_.stamina / 100.f), C_GOLD,
+    ui.text("体力", 40, VIEW_H - sh - 49, 13, C_MUTED);
+    ui.bar({86, VIEW_H - sh - 47, 270, 5}, clamp01(player_.stamina / 100.f), C_GOLD,
            Col(10, 8, 8, 220), C_BORDER);
 
     // Weapon block.
     const WeaponDef& w = WEAPONS[weapon_];
-    ui.panel({430, VIEW_H - 118, 420, 94}, Col(14, 19, 13, 234), C_BORDER, 8);
+    ui.panel({430, VIEW_H - sh - 118, 420, 94}, Col(14, 19, 13, 234), C_BORDER, 8);
     if (knifeOut_) {
-        ui.text("蛆牙短刀", 448, VIEW_H - 110, 20, C_TEXT);
-        ui.text("近战", 832, VIEW_H - 107, 13, C_MUTED, ALIGN_RIGHT);
-        ui.textShadow("刀", 448, VIEW_H - 88, 48, C_ACCENT, ALIGN_LEFT, 0, 3);
-        ui.text("左键挥砍 · 无需弹药", 520, VIEW_H - 78, 14, C_TEXT);
+        ui.text("蛆牙短刀", 448, VIEW_H - sh - 110, 20, C_TEXT);
+        ui.text("近战", 832, VIEW_H - sh - 107, 13, C_MUTED, ALIGN_RIGHT);
+        ui.textShadow("刀", 448, VIEW_H - sh - 88, 48, C_ACCENT, ALIGN_LEFT, 0, 3);
+        ui.text("左键挥砍 · 无需弹药", 520, VIEW_H - sh - 78, 14, C_TEXT);
         ui.text("吃药 [1] 绷带×" + std::to_string(bandages_) + "  [2] 止痛针×" + std::to_string(medkits_),
-                520, VIEW_H - 56, 11, C_MUTED);
+                520, VIEW_H - sh - 56, 11, C_MUTED);
         if (w.id == WPN_NONE) {
-            ui.text("跑刀模式  ·  无枪可切", 520, VIEW_H - 42, 11, C_MUTED);
+            ui.text("跑刀模式  ·  无枪可切", 520, VIEW_H - sh - 42, 11, C_MUTED);
         } else {
-            ui.text("[V] 切回枪械  ·  [R] 换弹", 520, VIEW_H - 42, 11, C_GOLD);
+            ui.text("[V] 切回枪械  ·  [R] 换弹", 520, VIEW_H - sh - 42, 11, C_GOLD);
         }
     } else {
-        ui.text(w.name, 448, VIEW_H - 110, 20, C_TEXT);
-        ui.text(ammoShort(w.ammo), 832, VIEW_H - 107, 13, C_MUTED, ALIGN_RIGHT);
+        ui.text(w.name, 448, VIEW_H - sh - 110, 20, C_TEXT);
+        ui.text(ammoShort(w.ammo), 832, VIEW_H - sh - 107, 13, C_MUTED, ALIGN_RIGHT);
         Col ammoCol = loaded_ <= 2 ? C_DANGER : (loaded_ <= w.mag / 3 ? C_GOLD : C_TEXT);
         std::string loaded = std::to_string(loaded_);
         std::string reserve = " / " + std::to_string(ammo_[w.ammo]);
-        ui.textShadow(loaded, 448, VIEW_H - 84, 48, ammoCol, ALIGN_LEFT, 0, 3);
+        ui.textShadow(loaded, 448, VIEW_H - sh - 84, 48, ammoCol, ALIGN_LEFT, 0, 3);
         float lw = ui.font ? ui.font->measure(48, loaded) : 70.f;
-        ui.text(reserve, 448 + lw + 4, VIEW_H - 66, 24, C_MUTED);
-        ui.text("[R] 换弹", 600, VIEW_H - 100, 13, C_MUTED);
+        ui.text(reserve, 448 + lw + 4, VIEW_H - sh - 66, 24, C_MUTED);
+        ui.text("[R] 换弹", 600, VIEW_H - sh - 100, 13, C_MUTED);
         ui.text("吃药 [1] 绷带×" + std::to_string(bandages_) + "  [2] 止痛针×" + std::to_string(medkits_),
-                600, VIEW_H - 78, 11, C_TEXT);
+                600, VIEW_H - sh - 78, 11, C_TEXT);
         if (player_.reloading) {
             float k = 1.f - player_.reloadT / std::max(.01f, w.reload);
-            ui.bar({448, VIEW_H - 50, 384, 7}, clamp01(k), C_ACCENT, Col(10, 8, 8, 220), C_BORDER);
-            ui.text("换弹中…", 640, VIEW_H - 42, 12, C_ACCENT, ALIGN_CENTER);
+            ui.bar({448, VIEW_H - sh - 50, 384, 7}, clamp01(k), C_ACCENT, Col(10, 8, 8, 220), C_BORDER);
+            ui.text("换弹中…", 640, VIEW_H - sh - 42, 12, C_ACCENT, ALIGN_CENTER);
         } else {
-            ui.bar({448, VIEW_H - 50, 384, 3}, clamp01(length(player_.vel) / 300.f), md.accent,
+            ui.bar({448, VIEW_H - sh - 50, 384, 3}, clamp01(length(player_.vel) / 300.f), md.accent,
                    Col(10, 8, 8, 200), Col(0, 0, 0, 0));
         }
     }
 
     // Backpack block.
-    ui.panel({870, VIEW_H - 118, 386, 94}, Col(14, 19, 13, 234), C_BORDER, 8);
-    ui.text(BACKPACKS[backpack_].name, 886, VIEW_H - 110, 18, C_TEXT);
+    ui.panel({870, VIEW_H - sh - 118, 386, 94}, Col(14, 19, 13, 234), C_BORDER, 8);
+    ui.text(BACKPACKS[backpack_].name, 886, VIEW_H - sh - 110, 18, C_TEXT);
     ui.text((lootWeight_ > cap * .95f ? "超重 " : "负重 ") +
             std::to_string((int)std::lround(lootWeight_ * 10) / 10.0f) + " / " +
             std::to_string((int)cap) + " kg", 1240, VIEW_H - 108, 13,
             lootWeight_ > cap * .95f ? C_DANGER : C_MUTED, ALIGN_RIGHT);
-    ui.bar({886, VIEW_H - 84, 354, 8}, clamp01(lootWeight_ / std::max(.1f, cap)),
+    ui.bar({886, VIEW_H - sh - 84, 354, 8}, clamp01(lootWeight_ / std::max(.1f, cap)),
            lootWeight_ > cap * .95f ? C_DANGER : C_GOLD, Col(10, 8, 8, 220), C_BORDER);
     ui.text("搜刮点 " + std::to_string(searched_) + " / " + std::to_string(md.containers),
             886, VIEW_H - 64, 13, C_MUTED);

@@ -214,6 +214,20 @@ int Game::run() {
                 float lx = (float)e.motion.x, ly = (float)e.motion.y;
                 SDL_RenderWindowToLogical(renderer_, e.motion.x, e.motion.y, &lx, &ly);
                 input_.mouse = {lx, ly};
+                if (touchMode_) {
+                    // In touch mode the mouse simulates a finger so the virtual
+                    // buttons can be tested on desktop. Feed it through the same
+                    // touch path (fingerId 0 / 1 stand in for left/right touch).
+                    SDL_Event te;
+                    std::memset(&te, 0, sizeof te);
+                    te.type = SDL_FINGERMOTION;
+                    int ww = 0, wh = 0;
+                    SDL_GetWindowSize(window_, &ww, &wh);
+                    te.tfinger.x = ww > 0 ? (float)e.motion.x / (float)ww : 0.f;
+                    te.tfinger.y = wh > 0 ? (float)e.motion.y / (float)wh : 0.f;
+                    te.tfinger.fingerId = touchMouseId_;
+                    handleTouch(te);
+                }
             } else if (e.type == SDL_MOUSEBUTTONDOWN && e.button.button == SDL_BUTTON_LEFT) {
                 float lx = (float)e.button.x, ly = (float)e.button.y;
                 SDL_RenderWindowToLogical(renderer_, e.button.x, e.button.y, &lx, &ly);
@@ -225,12 +239,34 @@ int Game::run() {
                 // window.  Pointer input can keep working while keyboard focus
                 // is elsewhere on some compositors.
                 SDL_SetWindowInputFocus(window_);
+                if (touchMode_) {
+                    SDL_Event te;
+                    std::memset(&te, 0, sizeof te);
+                    te.type = SDL_FINGERDOWN;
+                    int ww = 0, wh = 0;
+                    SDL_GetWindowSize(window_, &ww, &wh);
+                    te.tfinger.x = ww > 0 ? (float)e.button.x / (float)ww : 0.f;
+                    te.tfinger.y = wh > 0 ? (float)e.button.y / (float)wh : 0.f;
+                    te.tfinger.fingerId = touchMouseId_;
+                    handleTouch(te);
+                }
             } else if (e.type == SDL_MOUSEBUTTONUP && e.button.button == SDL_BUTTON_LEFT) {
                 float lx = (float)e.button.x, ly = (float)e.button.y;
                 SDL_RenderWindowToLogical(renderer_, e.button.x, e.button.y, &lx, &ly);
                 input_.mouse = {lx, ly};
                 input_.down = false;
                 input_.released = true;
+                if (touchMode_) {
+                    SDL_Event te;
+                    std::memset(&te, 0, sizeof te);
+                    te.type = SDL_FINGERUP;
+                    int ww = 0, wh = 0;
+                    SDL_GetWindowSize(window_, &ww, &wh);
+                    te.tfinger.x = ww > 0 ? (float)e.button.x / (float)ww : 0.f;
+                    te.tfinger.y = wh > 0 ? (float)e.button.y / (float)wh : 0.f;
+                    te.tfinger.fingerId = touchMouseId_;
+                    handleTouch(te);
+                }
             } else if (e.type == SDL_MOUSEWHEEL) {
                 input_.wheel += e.wheel.y;
             } else if (e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP) {
@@ -364,6 +400,7 @@ void Game::render() {
     SDL_RenderClear(renderer_);
 
     if (screen_ == Screen::RAID) {
+        raid_.touchHud = touchMode_;
         raid_.render(ui_, visual_, time_);
     } else {
         renderMenuScene();

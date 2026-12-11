@@ -44,6 +44,9 @@ public:
     void debugSetPaused(bool paused);
     bool onExtract() const { return extractIndex_ >= 0; }
     bool nearLoot() const { return searchIndex_ >= 0; }
+    // When true, the bottom HUD panels shift up so the on-screen touch buttons
+    // (fire / sprint / search / extract) don't cover them.
+    bool touchHud = false;
 
 private:
     struct Player {
