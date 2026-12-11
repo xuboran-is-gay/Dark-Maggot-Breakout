@@ -12,7 +12,6 @@ static u32 rdU32(const std::vector<u8>& d, size_t& p) {
 static int rdI32(const std::vector<u8>& d, size_t& p) { return (int)rdU32(d, p); }
 
 bool Font::load(const std::string& path, SDL_Renderer* renderer) {
-    destroy();
     std::ifstream f(path, std::ios::binary);
     if (!f) { SDL_Log("font: cannot open %s", path.c_str()); return false; }
     f.seekg(0, std::ios::end);
@@ -21,6 +20,13 @@ bool Font::load(const std::string& path, SDL_Renderer* renderer) {
     f.seekg(0, std::ios::beg);
     std::vector<u8> data((size_t)sz);
     f.read((char*)data.data(), sz);
+    return loadMem(data.data(), data.size(), renderer);
+}
+
+bool Font::loadMem(const void* ptr, size_t size, SDL_Renderer* renderer) {
+    destroy();
+    const u8* src = (const u8*)ptr;
+    std::vector<u8> data(src, src + size);
     if (std::memcmp(data.data(), "MGF2", 4) != 0) { SDL_Log("font: bad magic (need MGF2)"); return false; }
     size_t p = 4;
     u32 count = rdU32(data, p);

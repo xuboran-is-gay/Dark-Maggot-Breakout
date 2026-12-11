@@ -70,6 +70,28 @@ bool Game::init(const GameOptions& opts) {
         pathJoin(base, "../../assets/font.bin"),
     };
     bool fontOk = false;
+#ifdef __ANDROID__
+    // On Android the font lives inside the APK's assets bundle and has no
+    // real filesystem path; SDL_RWFromFile with the "assets/" prefix reads it
+    // through the native asset manager.
+    SDL_RWops* rw = SDL_RWFromFile("font.bin", "rb");
+    if (!rw) {
+        SDL_Log("font: android asset open failed: %s", SDL_GetError());
+    } else {
+        Sint64 sz = SDL_RWsize(rw);
+        if (sz > 0 && sz < (Sint64)(1 << 30)) {
+            std::vector<u8> buf((size_t)sz);
+            size_t got = SDL_RWread(rw, buf.data(), 1, (size_t)sz);
+            if (got == (size_t)sz && font_.loadMem(buf.data(), buf.size(), renderer_)) {
+                assetPath_ = "font.bin";
+                fontOk = true;
+            } else {
+                SDL_Log("font: android asset read failed got=%zu want=%lld", got, (long long)sz);
+            }
+        }
+        SDL_RWclose(rw);
+    }
+#endif
     for (const auto& c : candidates) {
         if (fileExists(c) && font_.load(c, renderer_)) {
             assetPath_ = c;

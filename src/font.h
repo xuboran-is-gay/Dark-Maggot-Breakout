@@ -7,6 +7,9 @@ enum Align { ALIGN_LEFT = 0, ALIGN_CENTER = 1, ALIGN_RIGHT = 2 };
 class Font {
 public:
     bool load(const std::string& path, SDL_Renderer* renderer);
+    // Load a font from a raw in-memory MGF2 buffer (used on Android where the
+    // font lives inside the APK's assets bundle and has no filesystem path).
+    bool loadMem(const void* data, size_t size, SDL_Renderer* renderer);
     void destroy();
     bool ready() const { return !atlases_.empty(); }
 
