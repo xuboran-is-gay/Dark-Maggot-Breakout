@@ -191,6 +191,7 @@ app/jni/CMakeLists.txt、app/jni/src/CMakeLists.txt
 - 安卓入口是 `app/jni/src/android_main.cpp`：导出 `extern "C" SDL_main`，由 SDLActivity 通过 JNI 调用；启动时关闭了 `SDL_HINT_TOUCH_MOUSE_EVENTS`，让游戏自己的触屏层接管点击。
 - 字体 `assets/font.bin` 会复制到 `app/src/main/assets/` 与 `android/src/main/assets/`；游戏用相对路径 `assets/font.bin` 读取，SDL 会从 APK 资产里透明加载。
 - 游戏库由 NDK/CMake 编译为 `libmaggot.so`（链接 `SDL2-static`、`android`、`log`）。
+- **重要：** SDL 的 Java 壳 `app/src/main/java/org/libsdl/app/SDLActivity.java` 里 `getLibraries()` 默认返回 `{"SDL2","main"}`，会去找 `libmain.so` 而报 `libmain.so not found`。必须把 `"main"` 改成 `"maggot"`（指向 `libmaggot.so`）。本机 `app/` 与 `android/` 镜像均已改好；`app/`、`android/` 不进 git，换机重下时记得补这一处。
 - 打包 APK 一键脚本：`./package_android.sh [assembleDebug|assembleRelease]`，产物在 `app/build/outputs/apk/<variant>/`。脚本封装了本机已验证可行的两处配置：
   - **JDK17**：Gradle 8.1.1 / AGP 8.1.1 无法在默认的 Java 25 上运行（会报 `Unsupported class file major version 69`），脚本把 `JAVA_HOME` 指向便携 JDK17（`/home/noi/dsh/jdk17/jdk-17.0.13+11`）。
   - **可写 Gradle 缓存**：`~/.gradle` 在本机是只读的，脚本把 `GRADLE_USER_HOME` 指到 `/home/noi/dsh/gradle-home`。
