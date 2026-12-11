@@ -371,7 +371,7 @@ void Game::render() {
 
     drawNotices();
     if (tutorialOpen_) drawTutorial();
-    if (touchMode_) drawTouchOverlay();
+    if (touchMode_ && screen_ == Screen::RAID) drawTouchOverlay();
     if (!screenshotMode_ && screen_ != Screen::RAID) {
         ui_.cursor(false, input_.mouse);
     }
@@ -856,6 +856,13 @@ void Game::handleTouch(SDL_Event& e) {
     switch (e.type) {
         case SDL_FINGERDOWN: {
             Vec2 p = fingerToLogical(renderer_, e.tfinger.x, e.tfinger.y);
+            // Every touch is also a pointer press so the mouse-driven UI (menu
+            // buttons, dialogs, raid overlays) is tappable on touch devices.
+            input_.mouse = p;
+            input_.pressPos = p;
+            input_.down = true;
+            input_.pressed = true;
+            if (screen_ != Screen::RAID) break;
             TouchBtns b = touchButtons();
             // Buttons take priority over joysticks.
             if (b.fire.contains(p)) {
@@ -887,11 +894,14 @@ void Game::handleTouch(SDL_Event& e) {
         }
         case SDL_FINGERMOTION: {
             Vec2 p = fingerToLogical(renderer_, e.tfinger.x, e.tfinger.y);
+            input_.mouse = p; // keep hover tracking on any screen
             if (e.tfinger.fingerId == touchMove_) moveCur_ = p;
             else if (e.tfinger.fingerId == touchAim_) aimCur_ = p;
             break;
         }
         case SDL_FINGERUP: {
+            input_.released = true;
+            input_.down = false;
             if (e.tfinger.fingerId == touchMove_) {
                 touchMove_ = -1;
                 input_.sprintHeld = false;
