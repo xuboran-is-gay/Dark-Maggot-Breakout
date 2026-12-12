@@ -138,6 +138,10 @@ sudo dnf install SDL2
 
 ![触屏封锁区](docs/screens/raid_touch.png)
 
+真机（Android 模拟器，横屏全屏）效果：
+
+![Android 真机](docs/screens/android_device.png)
+
 ## 构建细节
 
 ```text
