@@ -1066,7 +1066,7 @@ void Raid::interact(float dt, Input& in, Audio& audio) {
         extractIndex_ = onExtract;
         searchIndex_ = -1;
         searchProgress_ = 0;
-        if (in.key(SDL_SCANCODE_E) || in.extractPressed) {
+        if (in.key(SDL_SCANCODE_E) || in.extractPressed || touchHold) {
             extractProgress_ += dt / 3.f;
             if (extractProgress_ >= 1.f) {
                 extractProgress_ = 1.f;
@@ -1100,7 +1100,7 @@ void Raid::interact(float dt, Input& in, Audio& audio) {
     }
     LootBox& b = boxes_[(size_t)best];
     if (!b.discovered && pointVisible(b.pos)) b.discovered = true;
-    bool holding = (in.key(SDL_SCANCODE_E) || in.interactPressed) && length(player_.vel) < 55.f;
+    bool holding = (in.key(SDL_SCANCODE_E) || in.interactPressed || touchHold) && length(player_.vel) < 55.f;
     if (holding) {
         searchProgress_ += dt / .95f;
         if (searchProgress_ >= 1.f) {

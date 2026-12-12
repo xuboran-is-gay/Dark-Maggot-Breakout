@@ -457,9 +457,9 @@ void Raid::drawLighting(UI& ui, Visual& visual, Vec2 cam) {
 void Raid::drawHUD(UI& ui, Vec2 cam) {
     (void)cam;
     const MapDef& md = MAPS[mapIndex_];
-    // In touch mode the virtual joysticks and action buttons occupy the bottom
-    // corners, so lift the bottom HUD panels clear of them.
-    const int sh = touchHud ? 150 : 0;
+    // The bottom HUD always hugs the screen edge; the touch pads are laid out
+    // above it (see touchui::layout in game.cpp).
+    const int sh = 0;
     // Location / risk.
     ui.panel({24, 20, 360, 80}, Col(14, 19, 13, 228), C_BORDER, 8);
     ui.fillF(24, 20, 4, 80, md.accent);
@@ -514,13 +514,14 @@ void Raid::drawHUD(UI& ui, Vec2 cam) {
         ui.text("蛆牙短刀", 448, VIEW_H - sh - 110, 20, C_TEXT);
         ui.text("近战", 832, VIEW_H - sh - 107, 13, C_MUTED, ALIGN_RIGHT);
         ui.textShadow("刀", 448, VIEW_H - sh - 88, 48, C_ACCENT, ALIGN_LEFT, 0, 3);
-        ui.text("左键挥砍 · 无需弹药", 520, VIEW_H - sh - 78, 14, C_TEXT);
-        ui.text("吃药 [1] 绷带×" + std::to_string(bandages_) + "  [2] 止痛针×" + std::to_string(medkits_),
+        ui.text(touchUi ? "开火键挥砍 · 无需弹药" : "左键挥砍 · 无需弹药", 520, VIEW_H - sh - 78, 14, C_TEXT);
+        ui.text(touchUi ? ("绷带×" + std::to_string(bandages_) + "  ·  止痛针×" + std::to_string(medkits_))
+                        : ("吃药 [1] 绷带×" + std::to_string(bandages_) + "  [2] 止痛针×" + std::to_string(medkits_)),
                 520, VIEW_H - sh - 56, 11, C_MUTED);
         if (w.id == WPN_NONE) {
             ui.text("跑刀模式  ·  无枪可切", 520, VIEW_H - sh - 42, 11, C_MUTED);
         } else {
-            ui.text("[V] 切回枪械  ·  [R] 换弹", 520, VIEW_H - sh - 42, 11, C_GOLD);
+            ui.text(touchUi ? "点 换 切回枪械 · 点 刀 收刀" : "[V] 切回枪械  ·  [R] 换弹", 520, VIEW_H - sh - 42, 11, C_GOLD);
         }
     } else {
         ui.text(w.name, 448, VIEW_H - sh - 110, 20, C_TEXT);
@@ -531,8 +532,9 @@ void Raid::drawHUD(UI& ui, Vec2 cam) {
         ui.textShadow(loaded, 448, VIEW_H - sh - 84, 48, ammoCol, ALIGN_LEFT, 0, 3);
         float lw = ui.font ? ui.font->measure(48, loaded) : 70.f;
         ui.text(reserve, 448 + lw + 4, VIEW_H - sh - 66, 24, C_MUTED);
-        ui.text("[R] 换弹", 600, VIEW_H - sh - 100, 13, C_MUTED);
-        ui.text("吃药 [1] 绷带×" + std::to_string(bandages_) + "  [2] 止痛针×" + std::to_string(medkits_),
+        ui.text(touchUi ? "点 换 换弹" : "[R] 换弹", 600, VIEW_H - sh - 100, 13, C_MUTED);
+        ui.text(touchUi ? ("绷带×" + std::to_string(bandages_) + "  ·  止痛针×" + std::to_string(medkits_))
+                        : ("吃药 [1] 绷带×" + std::to_string(bandages_) + "  [2] 止痛针×" + std::to_string(medkits_)),
                 600, VIEW_H - sh - 78, 11, C_TEXT);
         if (player_.reloading) {
             float k = 1.f - player_.reloadT / std::max(.01f, w.reload);
@@ -555,9 +557,9 @@ void Raid::drawHUD(UI& ui, Vec2 cam) {
            lootWeight_ > cap * .95f ? C_DANGER : C_GOLD, Col(10, 8, 8, 220), C_BORDER);
     ui.text("搜刮点 " + std::to_string(searched_) + " / " + std::to_string(md.containers),
             886, VIEW_H - 64, 13, C_MUTED);
-    ui.text("撤离点 " + std::to_string(map_.extracts.size()) + "  ·  TAB 战术地图", 1240,
+    ui.text("撤离点 " + std::to_string(map_.extracts.size()) + (touchUi ? "  ·  包 看地图" : "  ·  TAB 战术地图"), 1240,
             VIEW_H - 64, 13, C_MUTED, ALIGN_RIGHT);
-    ui.text("ESC 暂停  ·  F 手电  ·  SHIFT 冲刺", 886, VIEW_H - 43, 12, Col(109, 119, 95), ALIGN_LEFT);
+    if (!touchUi) ui.text("ESC 暂停  ·  F 手电  ·  SHIFT 冲刺", 886, VIEW_H - 43, 12, Col(109, 119, 95), ALIGN_LEFT);
 
     // Toasts.
     for (size_t i = 0; i < toasts_.size(); ++i) {
@@ -571,23 +573,26 @@ void Raid::drawHUD(UI& ui, Vec2 cam) {
     // Action prompt.
     if (extractIndex_ >= 0) {
         ui.panel({420, 606, 440, 62}, Col(14, 19, 13, 238), withAlpha(C_ACCENT, 160), 8);
-        ui.textShadow("按住 E 撤离", 640, 615, 22, C_ACCENT, ALIGN_CENTER, 0, 2);
+        ui.textShadow(touchUi ? "按住撤离键撤离" : "按住 E 撤离", 640, 615, 22, C_ACCENT, ALIGN_CENTER, 0, 2);
         ui.text(map_.extracts[(size_t)extractIndex_].name, 640, 638, 13, C_MUTED, ALIGN_CENTER);
         ui.bar({456, 656, 368, 4}, clamp01(extractProgress_), C_ACCENT, Col(8, 10, 8, 220), Col(0, 0, 0, 0));
     } else if (searchIndex_ >= 0 && searchIndex_ < (int)boxes_.size()) {
         const LootBox& b = boxes_[(size_t)searchIndex_];
-        std::string label = b.items.empty() ? "已经搜空" : "按住 E 搜索 " + std::string(b.kind == 1 ? "医疗箱" : (b.kind == 2 ? "弹药箱" : (b.kind == 4 ? "蛆王残骸" : (b.kind == 3 ? "尸体" : "物资箱"))));
+        std::string label = b.items.empty() ? "已经搜空" : (touchUi ? "按住搜索键搜刮 " : "按住 E 搜索 ") + std::string(b.kind == 1 ? "医疗箱" : (b.kind == 2 ? "弹药箱" : (b.kind == 4 ? "蛆王残骸" : (b.kind == 3 ? "尸体" : "物资箱"))));
         ui.panel({440, 606, 400, 62}, Col(14, 19, 13, 238), withAlpha(b.items.empty() ? C_MUTED : C_GOLD, 150), 8);
         ui.textShadow(label, 640, 615, 19, b.items.empty() ? C_MUTED : C_GOLD, ALIGN_CENTER, 0, 2);
         ui.text("搜刮会把弹药和药品直接收好", 640, 638, 12, C_MUTED, ALIGN_CENTER);
         ui.bar({472, 656, 336, 4}, clamp01(searchProgress_), C_GOLD, Col(8, 10, 8, 220), Col(0, 0, 0, 0));
     } else {
-        const char* hint = knifeOut_
-            ? (WEAPONS[weapon_].id == WPN_NONE
-                ? "WASD 移动  ·  左键挥刀  ·  跑刀模式：没有枪"
-                : "WASD 移动  ·  左键挥刀  ·  V 切回枪械  ·  1/2 吃药")
-            : "WASD 移动  ·  鼠标瞄准  ·  长按左键连发  ·  V 切刀  ·  1/2 吃药";
-        ui.textShadow(hint, 640, VIEW_H - 140, 13,
+        const char* hint = touchUi
+            ? (knifeOut_ ? "左摇杆移动  ·  开火键挥刀  ·  跑刀模式"
+                         : "左摇杆移动  ·  右摇杆瞄准  ·  按住开火")
+            : (knifeOut_
+                ? (WEAPONS[weapon_].id == WPN_NONE
+                    ? "WASD 移动  ·  左键挥刀  ·  跑刀模式：没有枪"
+                    : "WASD 移动  ·  左键挥刀  ·  V 切回枪械  ·  1/2 吃药")
+                : "WASD 移动  ·  鼠标瞄准  ·  长按左键连发  ·  V 切刀  ·  1/2 吃药");
+        ui.textShadow(hint, 640, VIEW_H - (touchUi ? 166 : 140), 13,
                       Col(166, 174, 143, 190), ALIGN_CENTER, 0, 2);
     }
 
@@ -659,7 +664,7 @@ void Raid::drawPauseOverlay(UI& ui) {
     if (ui.button({432, 544, 416, 42}, "放弃行动并撤离", true, false, 16)) {
         finish(false, "主动放弃行动");
     }
-    ui.text("TAB 在行动中查看战术地图", 640, 606, 12, Col(109, 119, 95), ALIGN_CENTER);
+    if (!touchUi) ui.text("TAB 在行动中查看战术地图", 640, 606, 12, Col(109, 119, 95), ALIGN_CENTER);
 }
 
 void Raid::drawMapOverlay(UI& ui) {

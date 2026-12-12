@@ -14,6 +14,7 @@ static void usage(const char* argv0) {
         "  --seed <整数>             固定地图随机种子\n"
         "  --no-save                 不读写本地存档\n"
         "  --keydebug                在终端打印键盘事件（排查按键问题）\n"
+        "  --touch                   强制使用触屏操控（桌面预览移动端 HUD）\n"
         "  --help                    显示本帮助\n\n"
         "正常启动不需要参数。WASD 移动，鼠标瞄准，左键开火。\n", argv0);
 }
@@ -44,6 +45,8 @@ int main(int argc, char** argv) {
             opts.noSave = true;
         } else if (!std::strcmp(a, "--keydebug")) {
             opts.keydebug = true;
+        } else if (!std::strcmp(a, "--touch")) {
+            opts.forceTouch = true;
         } else {
             std::fprintf(stderr, "未知参数: %s\n", a);
             usage(argv[0]);

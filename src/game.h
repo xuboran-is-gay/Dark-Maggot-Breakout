@@ -17,6 +17,7 @@ struct GameOptions {
     u64 seed = 0;
     bool noSave = false;
     bool keydebug = false;
+    bool forceTouch = false; // --touch: preview the mobile HUD on desktop
 };
 
 class Game {
@@ -116,7 +117,11 @@ private:
     Vec2 moveCur_{0, 0};           // current finger position on the left joystick
     Vec2 aimOrigin_{0, 0};         // right joystick anchor
     Vec2 aimCur_{0, 0};            // right joystick finger position
-    bool touchFire_ = false;       // right joystick held => firing
+    bool touchFire_ = false;       // fire ring held => firing
+    SDL_FingerID touchFireBtn_ = -1; // finger id holding the fire ring
+    SDL_FingerID touchActionBtn_ = -1; // finger id holding 搜索/撤离
+    float touchFireLatch_ = 0.f;       // keeps a tapped fire ring firing one frame
+    void applyTouchSticks();
     SDL_FingerID touchMouseId_ = 0; // virtual finger id used by the mouse in touch mode
     int touchBtnW_ = 0, touchBtnH_ = 0; // cached logical screen size for layout
 

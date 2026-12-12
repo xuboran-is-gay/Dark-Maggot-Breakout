@@ -10,3 +10,13 @@ if you aren't a Chinese,you can Use Chat GPT, Claude,Gemini,Google Translate, or
 **(release v0.2.1发布时修改)** 忘了告诉你们，我用户名里的xuboran是我一个朋友名字的拼音，我还要写啥来着？算了不写了  
 **(2026/11/29更新)** 呃，我的DeepSeek API余额不太够了，有人赞助吗？有的话算了我寻思这仓库多少天了0观看应该没人赞助我
 **(2026/12/12更新)** 正在加紧制作.apk文件，并修复一些奇怪的bug，请各位不要催。另外，我将把MIT许可证更改为GNU General Public License v3，以后要注意不能拿去闭源了
+
+## 操作方式
+
+**电脑（键鼠）**：`WASD` 移动，鼠标瞄准，左键开火（按住连发），`R` 换弹，`V` 切刀，`1` / `2` 用绷带 / 止痛针，`E` 搜索 / 撤离（按住），`TAB` 战术地图，`F` 手电，`Shift` 冲刺，`ESC` 暂停。
+
+**手机（触屏）**：左下摇杆移动，右下摇杆瞄准，琥珀色大圆「开火」，周围一圈是「刀 / 换 / 包 / 绷 / 针 / 光」，右下角「II」是暂停。靠近容器或撤离点时中间会弹出「搜索 / 撤离」，**按住**才读条；HUD 默认贴着屏幕底部，控件都在 HUD 上方。
+
+想在电脑上预览手机 HUD 可以加 `--touch`：`./build/maggot --shot raid --touch`。
+
+Android 版 APK 在 `app/build/outputs/apk/debug/`，用 `./package_android.sh assembleDebug` 打包；横屏全屏运行。

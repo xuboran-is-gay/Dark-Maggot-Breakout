@@ -27,6 +27,12 @@ struct RaidResult {
 
 class Raid {
 public:
+    // Set by Game right before rendering: draw touch-friendly prompts.
+    bool touchUi = false;
+    // Touch: Game keeps this true while the contextual 搜索/撤离 disc is held.
+    bool touchHold = false;
+    // Touch HUD should disappear while a full-screen overlay owns input.
+    bool touchBlocked() const { return paused_ || mapOpen_ || playerDead_; }
     bool start(int mapIndex, u64 seed, const Profile& profile);
     void update(float dt, Input& in, Audio& audio);
     void render(UI& ui, Visual& visual, float time);
@@ -46,7 +52,6 @@ public:
     bool nearLoot() const { return searchIndex_ >= 0; }
     // When true, the bottom HUD panels shift up so the on-screen touch buttons
     // (fire / sprint / search / extract) don't cover them.
-    bool touchHud = false;
 
 private:
     struct Player {
