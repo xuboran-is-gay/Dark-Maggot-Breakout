@@ -23,6 +23,11 @@ if [ ! -x "$JAVA_HOME/bin/java" ]; then
   exit 1
 fi
 
+# 共享源码在仓库根的 src/，Android 工程编译的是 app/jni/src/ 里的副本，
+# 所以每次打包前先同步一次（main.cpp 不在 CMake 源列表里，仅随副本保留）。
+echo ">> sync src/ -> jni/src/"
+cp -f ../src/*.cpp ../src/*.h jni/src/
+
 echo ">> $TASK  (JAVA_HOME=$JAVA_HOME)"
 "$GRADLE" "$TASK"
 echo ">> 完成。APK 在 app/build/outputs/apk/${TASK#assemble}/" 
