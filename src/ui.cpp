@@ -39,6 +39,26 @@ void UI::chamfer(Rect rc, float cut, Col c) {
     geom(v, 8, idx, 18);
 }
 
+// Chamfered polygon filled with a vertical gradient.  Vertex colors are
+// interpolated by SDL across the triangle mesh, so the fill blends smoothly
+// top->bottom (used for the acid-green primary buttons / selected chips).
+void UI::chamferGradient(Rect rc, float cut, Col top, Col bottom) {
+    SDL_SetRenderDrawBlendMode(r, SDL_BLENDMODE_BLEND);
+    if (cut <= .5f || rc.w < cut * 2.2f || rc.h < cut * 2.2f) { gradient(rc, top, bottom); return; }
+    SDL_Vertex v[8];
+    const float xs[8] = {rc.x + cut, rc.right() - cut, rc.right(), rc.right(), rc.right() - cut, rc.x + cut, rc.x, rc.x};
+    const float ys[8] = {rc.y, rc.y, rc.y + cut, rc.bottom() - cut, rc.bottom(), rc.bottom(), rc.bottom() - cut, rc.y + cut};
+    for (int i = 0; i < 8; ++i) {
+        float t = (ys[i] - rc.y) / (rc.h > .5f ? rc.h : 1.f);
+        SDL_Color sc{mixCol(top, bottom, std::clamp(t, 0.f, 1.f)).sdl()};
+        v[i].position = SDL_FPoint{xs[i], ys[i]};
+        v[i].color = sc;
+        v[i].tex_coord = SDL_FPoint{0, 0};
+    }
+    const int idx[18] = {0,1,2, 0,2,3, 0,3,4, 0,4,5, 0,5,6, 0,6,7};
+    geom(v, 8, idx, 18);
+}
+
 void UI::chamferOutline(Rect rc, float cut, Col c, float t) {
     if (cut <= .5f) {
         line({rc.x, rc.y}, {rc.right(), rc.y}, c, t);
@@ -125,6 +145,18 @@ void UI::panel(Rect rc, Col fillCol, Col border, float cut, bool shadow) {
     chamferOutline(rc, cut, border, 1.2f);
     // A short accent notch in the top-left gives panels a fabricated feel.
     fill({rc.x + cut + 8, rc.y, 42, 2}, mixCol(border, C_ACCENT, .45f));
+    // Military acid-green L corner brackets (ref .panel::before/::after),
+    // one per corner, at ~55% opacity.
+    Col bracket = C_ACCENT.withA(140);          // ~55% of 255
+    const float bl = 10.f;                      // bracket arm length
+    line({rc.x, rc.y}, {rc.x + bl, rc.y}, bracket, 1.f);                 // top-left  →
+    line({rc.x, rc.y}, {rc.x, rc.y + bl}, bracket, 1.f);                 // top-left  ↓
+    line({rc.right() - bl, rc.y}, {rc.right(), rc.y}, bracket, 1.f);     // top-right ←
+    line({rc.right(), rc.y}, {rc.right(), rc.y + bl}, bracket, 1.f);     // top-right ↓
+    line({rc.x, rc.bottom() - bl}, {rc.x, rc.bottom()}, bracket, 1.f);   // bottom-left ↑
+    line({rc.x, rc.bottom()}, {rc.x + bl, rc.bottom()}, bracket, 1.f);   // bottom-left →
+    line({rc.right(), rc.bottom() - bl}, {rc.right(), rc.bottom()}, bracket, 1.f); // bottom-right ↑
+    line({rc.right() - bl, rc.bottom()}, {rc.right(), rc.bottom()}, bracket, 1.f); // bottom-right ←
 }
 
 void UI::text(const std::string& s, float x, float y, int px, Col c, Align al, float boxW) {
@@ -153,25 +185,29 @@ bool UI::button(Rect rc, const std::string& label, bool enabled, bool primary, i
     Rect rr{rc.x, rc.y + off, rc.w, rc.h};
     float cut = 6.f;
     chamfer({rr.x + 2, rr.y + 3, rr.w, rr.h}, cut, Col(0, 0, 0, 110));
-    Col fillc = C_PANEL2;
     Col border = C_BORDER;
     Col txt = C_TEXT;
+    Col fillTop = C_PANEL, fillBot = C_PANEL2;   // non-primary: dark panel gradient
+    bool acidFill = false;
     if (!enabled) {
-        fillc = Col(16, 20, 15, 230); border = Col(42, 48, 36, 200); txt = C_MUTED.withA(130);
+        fillTop = Col(16, 20, 15, 230); fillBot = Col(14, 17, 13, 230);
+        border = Col(42, 48, 36, 200); txt = C_MUTED.withA(130);
     } else if (primary) {
-        fillc = hov ? Col(214, 250, 104, 255) : mixCol(C_ACCENT, C_BG, .28f);
+        fillTop = C_ACCENT; fillBot = C_ACCENT2; acidFill = true;   // acid gradient + ink text
         border = C_ACCENT;
         txt = C_INK;
     } else {
-        fillc = hov ? Col(40, 51, 32, 245) : Col(20, 27, 18, 238);
+        if (hov) { fillTop = mixCol(C_PANEL, C_ACCENT, .14f); fillBot = mixCol(C_PANEL2, C_ACCENT, .06f); }
         border = hov ? C_ACCENT : C_BORDER;
         txt = hov ? C_WHITE : C_TEXT;
     }
-    chamfer(rr, cut, fillc);
+    chamferGradient(rr, cut, fillTop, fillBot);
     chamferOutline(rr, cut, border, 1.2f);
     // Left rail / focus tick.
     fill({rr.x, rr.y + cut, 3, rr.h - cut * 2}, primary ? C_INK.withA(150) : (hov ? C_ACCENT : C_ACCENT2.withA(130)));
-    if (primary && hov) fill({rr.x, rr.y, rr.w, 1.5f}, C_WHITE.withA(120));
+    // Hover: bright top bar + subtle acid outer glow on the primary / focused buttons.
+    if (hov && acidFill) fill({rr.x, rr.y, rr.w, 1.5f}, C_WHITE.withA(140));
+    else if (hov) { fill({rr.x, rr.y, rr.w, 1.5f}, C_ACCENT.withA(130)); }
     int lh = font ? font->lineHeight(px) : px;
     text(label, rr.x + rr.w * .5f, rr.y + (rr.h - lh) * .5f - 1, px, txt, ALIGN_CENTER, 0);
     bool clicked = enabled && in->released && hovered(rc) && rc.contains(in->pressPos);
@@ -184,10 +220,11 @@ bool UI::chip(Rect rc, const std::string& label, bool selected, bool enabled, in
     int id = rectId(rc);
     if (hov && hoverId_ != id && audio) audio->play(SFX_UI_MOVE, .12f, 1.15f);
     if (hov) hoverId_ = id;
-    Col fillc = selected ? C_ACCENT : (hov ? Col(40, 51, 32, 245) : Col(18, 24, 17, 230));
+    Col fillTop = C_ACCENT, fillBot = C_ACCENT2;
     Col border = selected ? C_ACCENT : (hov ? C_ACCENT2 : C_BORDER);
     Col txt = selected ? C_INK : (enabled ? C_TEXT : C_MUTED.withA(130));
-    chamfer(rc, 4.f, fillc);
+    if (selected) { chamferGradient(rc, 4.f, fillTop, fillBot); }
+    else { chamfer(rc, 4.f, hov ? mixCol(C_PANEL, C_ACCENT, .12f) : Col(18, 24, 17, 230)); }
     chamferOutline(rc, 4.f, border, 1.f);
     int lh = font ? font->lineHeight(px) : px;
     text(label, rc.x + rc.w * .5f, rc.y + (rc.h - lh) * .5f - 1, px, txt, ALIGN_CENTER, 0);
@@ -201,7 +238,9 @@ void UI::bar(Rect rc, float t, Col fillCol, Col back, Col border) {
     fill(rc, back);
     float w = (rc.w - 4) * t;
     if (w > 0) {
-        fill({rc.x + 2, rc.y + 2, w, rc.h - 4}, fillCol);
+        Rect fillRect{rc.x + 2, rc.y + 2, w, rc.h - 4};
+        // Fill with a subtle top-light / bottom-dark gradient (acid->acid2 feel).
+        gradient(fillRect, mixCol(fillCol, C_WHITE, .30f), mixCol(fillCol, C_BLACK, .24f), 8);
         fill({rc.x + 2, rc.y + 2, w, std::max(1.f, (rc.h - 4) * .3f)}, mixCol(fillCol, C_WHITE, .28f));
     }
     chamferOutline(rc, 3.f, border, 1.f);
@@ -256,9 +295,10 @@ void UI::triangle(Vec2 c, float rad, float ang, Col col) {
 }
 
 void UI::sectionTitle(const std::string& title, Vec2 p, float w) {
-    text(title, p.x, p.y, 18, C_ACCENT);
-    fill({p.x, p.y + 27, w, 1}, C_BORDER);
-    fill({p.x, p.y + 27, 46, 2}, C_ACCENT2);
+    // Military acid-green kicker: smaller text + acid underline (ref .panel-kicker).
+    text(title, p.x, p.y, 14, C_ACCENT);
+    fill({p.x, p.y + 24, w, 2}, C_ACCENT.withA(150));
+    fill({p.x, p.y + 27, 46, 2}, C_ACCENT2.withA(150));
 }
 
 

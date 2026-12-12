@@ -94,6 +94,7 @@ public:
     void fillF(float x, float y, float w, float h, Col c);
     void chamfer(Rect rc, float cut, Col c);
     void chamferOutline(Rect rc, float cut, Col c, float t = 1.f);
+    void chamferGradient(Rect rc, float cut, Col top, Col bottom);
     void line(Vec2 a, Vec2 b, Col c, float t = 1.f);
     void circle(Vec2 c, float rad, Col col, int seg = 20);
     void ellipse(Vec2 c, float rx, float ry, Col col, int seg = 22);

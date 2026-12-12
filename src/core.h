@@ -25,17 +25,17 @@ struct Col {
 };
 
 constexpr Col C_INK      {  8,  11,   8, 255 };
-constexpr Col C_BG       { 10,  14,  10, 255 };
-constexpr Col C_PANEL    { 18,  24,  17, 245 };
-constexpr Col C_PANEL2   { 25,  32,  22, 255 };
-constexpr Col C_BORDER   { 55,  68,  45, 255 };
-constexpr Col C_TEXT     {232, 229, 207, 255 };
-constexpr Col C_MUTED    {138, 146, 124, 255 };
-constexpr Col C_ACCENT   {198, 242,  78, 255 };
-constexpr Col C_ACCENT2  {148, 196,  52, 255 };
-constexpr Col C_GOLD     {232, 185,  76, 255 };
-constexpr Col C_DANGER   {226,  87,  62, 255 };
-constexpr Col C_CYAN     {101, 201, 181, 255 };
+constexpr Col C_BG       {  8,   9,  10, 255 };   // ref #08090a
+constexpr Col C_PANEL    { 17,  20,  19, 245 };   // ref #111413
+constexpr Col C_PANEL2   { 23,  27,  25, 255 };   // ref #171b19
+constexpr Col C_BORDER   { 42,  47,  43, 255 };   // ref #2a2f2b
+constexpr Col C_TEXT     {215, 219, 210, 255 };   // ref #d7dbd2
+constexpr Col C_MUTED    {127, 136, 124, 255 };   // ref #7f887c
+constexpr Col C_ACCENT   {184, 242,  74, 255 };   // ref #b8f24a
+constexpr Col C_ACCENT2  {134, 194,  42, 255 };   // ref #86c22a
+constexpr Col C_GOLD     {255, 176,  46, 255 };   // ref #ffb02e
+constexpr Col C_DANGER   {255,  74,  61, 255 };   // ref #ff4a3d
+constexpr Col C_CYAN     { 89, 227, 200, 255 };   // ref #59e3c8
 constexpr Col C_BLOOD    {124,  30,  26, 255 };
 constexpr Col C_WHITE    {250, 248, 235, 255 };
 constexpr Col C_BLACK    {0, 0, 0, 255};
