@@ -932,7 +932,9 @@ void Game::applyTouchSticks() {
     } else {
         input_.aimActive = false;
     }
-    input_.fire = touchFire_ || touchFireLatch_ > 0.f;
+    // The aim stick doubles as the trigger: holding it aims *and* fires, the
+    // big fire disc stays a plain trigger.
+    input_.fire = touchFire_ || touchFireLatch_ > 0.f || touchAim_ != -1;
 }
 
 // Map an SDL normalized finger position into logical UI coordinates.
@@ -1046,22 +1048,24 @@ void Game::drawTouchOverlay() {
     touchui::Layout t = touchui::layout();
 
     // ---- sticks ----------------------------------------------------------
-    auto stick = [&](const touchui::Stick& s, Vec2 cur, bool active, const char* label) {
-        ui_.circle(s.base, s.r, Col(10, 15, 11, 120));
-        ui_.ring(s.base, s.r, withAlpha(C_ACCENT, active ? 160 : 74), active ? 1.8f : 1.2f, 46);
-        ui_.ring(s.base, s.r * .72f, withAlpha(C_ACCENT, active ? 58 : 24), 1.f, 40);
+    auto stick = [&](const touchui::Stick& s, Vec2 cur, bool active, const char* label, Col accent) {
+        ui_.circle(s.base, s.r, active ? Col(22, 19, 9, 130) : Col(10, 15, 11, 120));
+        ui_.ring(s.base, s.r, withAlpha(accent, active ? 180 : 74), active ? 1.8f : 1.2f, 46);
+        ui_.ring(s.base, s.r * .72f, withAlpha(accent, active ? 58 : 24), 1.f, 40);
         Vec2 d = cur - s.base;
         float len = length(d), maxR = s.r * .72f;
         if (len > maxR) d = d * (maxR / len);
         Vec2 k = s.base + d;
-        ui_.circle(k, s.r * .38f, withAlpha(C_ACCENT, active ? 62 : 26));
-        ui_.ring(k, s.r * .38f, withAlpha(C_ACCENT, active ? 220 : 120),
+        ui_.circle(k, s.r * .38f, withAlpha(accent, active ? 62 : 26));
+        ui_.ring(k, s.r * .38f, withAlpha(accent, active ? 220 : 120),
                  active ? 2.2f : 1.3f, 32);
         ui_.text(label, s.base.x, s.base.y + s.r + 10, 10,
-                 withAlpha(C_MUTED, 200), ALIGN_CENTER);
+                 active ? withAlpha(accent, 235) : withAlpha(C_MUTED, 200), ALIGN_CENTER);
     };
-    stick(t.move, touchMove_ != -1 ? moveCur_ : t.move.base, touchMove_ != -1, "移动");
-    stick(t.aim,  touchAim_ != -1 ? aimCur_ : t.aim.base,  touchAim_ != -1,  "瞄准");
+    const bool aimFiring = touchAim_ != -1;
+    stick(t.move, touchMove_ != -1 ? moveCur_ : t.move.base, touchMove_ != -1, "移动", C_ACCENT);
+    stick(t.aim,  aimFiring ? aimCur_ : t.aim.base,  aimFiring,
+          aimFiring ? "瞄准开火" : "瞄准", aimFiring ? C_GOLD : C_ACCENT);
 
     // ---- round action buttons --------------------------------------------
     auto rbtn = [&](Vec2 c, float r, const char* label, bool lit, int px) {

@@ -585,8 +585,8 @@ void Raid::drawHUD(UI& ui, Vec2 cam) {
         ui.bar({472, 656, 336, 4}, clamp01(searchProgress_), C_GOLD, Col(8, 10, 8, 220), Col(0, 0, 0, 0));
     } else {
         const char* hint = touchUi
-            ? (knifeOut_ ? "左摇杆移动  ·  开火键挥刀  ·  跑刀模式"
-                         : "左摇杆移动  ·  右摇杆瞄准  ·  按住开火")
+            ? (knifeOut_ ? "左摇杆移动  ·  按住右摇杆瞄准挥刀  ·  跑刀模式"
+                         : "左摇杆移动  ·  按住右摇杆瞄准开火  ·  开火键单发")
             : (knifeOut_
                 ? (WEAPONS[weapon_].id == WPN_NONE
                     ? "WASD 移动  ·  左键挥刀  ·  跑刀模式：没有枪"
