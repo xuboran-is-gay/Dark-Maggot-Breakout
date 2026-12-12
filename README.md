@@ -7,5 +7,6 @@ if you aren't a Chinese,you can Use Chat GPT, Claude,Gemini,Google Translate, or
 如果你想在 Windows 上玩，可以直接下载 `builds/Dark-Maggot-Breakout-windows-x86_64.zip`，解压后运行 `maggot.exe`。也可以自行用 MSYS2/MinGW 编译源码。  
 至于源代码如何编译？https://cn.bing.com(或者www.bing.com)可以给你许多帮助，不过你都用GitHub了，对你来说应该不是什么难事，实在不行打开chat.deepseek.com然后注册登录提问一气呵成。  
 **(release v0.2发布时修改)** 这次我加入了Windows版的.exe文件，有人帮我测试吗？  
-**(release v0.2.1发布时修改)** 忘了告诉你们，我用户名里的xuboran是我一个朋友名字的拼音，我还要写啥来着？算了不写了
+**(release v0.2.1发布时修改)** 忘了告诉你们，我用户名里的xuboran是我一个朋友名字的拼音，我还要写啥来着？算了不写了  
 **(2026/11/29更新)** 呃，我的DeepSeek API余额不太够了，有人赞助吗？有的话算了我寻思这仓库多少天了0观看应该没人赞助我
+**(2026/12/12更新)** 正在加紧制作.apk文件，并修复一些奇怪的bug，请各位不要催。另外，我将把MIT许可证更改为GNU General Public License v3，以后要注意不能拿去闭源了
