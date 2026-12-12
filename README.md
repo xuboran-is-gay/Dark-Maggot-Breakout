@@ -18,5 +18,3 @@ if you aren't a Chinese,you can Use Chat GPT, Claude,Gemini,Google Translate, or
 **手机（触屏）**：左下摇杆移动；**按住右下摇杆 = 瞄准并自动开火**（松开即停）；琥珀色大圆「开火」只负责开火，轻点打一发、按住连发；周围一圈是「刀 / 换 / 包 / 绷 / 针 / 光」，右下角「II」是暂停。靠近容器或撤离点时中间会弹出「搜索 / 撤离」，**按住**才读条；HUD 默认贴着屏幕底部，控件都在 HUD 上方。
 
 想在电脑上预览手机 HUD 可以加 `--touch`：`./build/maggot --shot raid --touch`。
-
-Android 版 APK 在 `app/build/outputs/apk/debug/`，用 `./package_android.sh assembleDebug` 打包；横屏全屏运行。
