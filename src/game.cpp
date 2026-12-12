@@ -113,7 +113,19 @@ bool Game::init(const GameOptions& opts) {
         std::fprintf(stderr, "audio disabled: %s\n", SDL_GetError());
     }
 
+#ifdef __ANDROID__
+    // On Android the executable directory (SDL_GetBasePath) is read-only; saves
+    // must go to the app's private writable data dir via SDL_GetPrefPath, which
+    // also creates the directory if missing.
+    {
+        char* prefRaw = SDL_GetPrefPath("maggot", "breakout");
+        std::string saveDir = prefRaw ? prefRaw : base;
+        if (prefRaw) SDL_free(prefRaw);
+        savePath_ = pathJoin(saveDir, "save.dat");
+    }
+#else
     savePath_ = pathJoin(base, "save.dat");
+#endif
     if (opts_.noSave) savePath_.clear();
 
     if (!screenshotMode_ && !opts_.noSave) {
