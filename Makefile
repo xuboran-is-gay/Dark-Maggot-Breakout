@@ -10,7 +10,7 @@ OBJS := $(patsubst src/%.cpp,build/%.o,$(SRCS))
 DEPS := $(OBJS:.o=.d)
 TARGET := build/maggot
 
-.PHONY: all run clean font shots
+.PHONY: all run clean font shots package
 
 all: $(TARGET)
 
@@ -52,5 +52,24 @@ shots: $(TARGET)
 
 clean:
 	rm -rf build/*.o build/*.d build/maggot build/maggot.exe
+
+# 一键打 Linux 发行包到 builds/（更新器靠这个文件名下载安装）：
+#   make package  ->  builds/Dark-Maggot-Breakout-linux-x86_64.zip
+PKG_LINUX := Dark-Maggot-Breakout-linux-x86_64
+package: $(TARGET)
+	@mkdir -p builds build/pkg/$(PKG_LINUX)/assets
+	cp -f $(TARGET) build/pkg/$(PKG_LINUX)/maggot
+	@strip --strip-all build/pkg/$(PKG_LINUX)/maggot 2>/dev/null || true
+	cp -f assets/font.bin build/pkg/$(PKG_LINUX)/assets/font.bin
+	cp -f LICENSE build/pkg/$(PKG_LINUX)/LICENSE
+	cp -f README.md build/pkg/$(PKG_LINUX)/README.md
+	cp -f "README(by dsh).md" "build/pkg/$(PKG_LINUX)/README(by dsh).md"
+	printf '#!/bin/sh\ncd "$$(dirname "$$0")"\nexec ./maggot "$$@"\n' > build/pkg/$(PKG_LINUX)/run.sh
+	chmod +x build/pkg/$(PKG_LINUX)/run.sh
+	printf '暗蛆突围 Linux x86_64\n=====================\n运行：./run.sh  或  ./maggot\n依赖：x86_64 Linux + SDL2 运行库 (libSDL2-2.0.so.0)\n存档：save.dat 写在可执行文件同目录\n字体：assets/font.bin 必须与 maggot 保持相对路径\n' > build/pkg/$(PKG_LINUX)/README-Linux.txt
+	@rm -f builds/$(PKG_LINUX).zip
+	@cd build/pkg && zip -qr ../../builds/$(PKG_LINUX).zip $(PKG_LINUX)
+	@echo ">> Linux 发行包: builds/$(PKG_LINUX).zip"
+	@ls -l builds/$(PKG_LINUX).zip
 
 -include $(DEPS)

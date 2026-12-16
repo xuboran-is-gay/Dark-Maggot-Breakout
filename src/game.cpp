@@ -1,4 +1,5 @@
 #include "game.h"
+#include <ctime>
 #include <fstream>
 #include <cstdio>
 
@@ -122,11 +123,17 @@ bool Game::init(const GameOptions& opts) {
         std::string saveDir = prefRaw ? prefRaw : base;
         if (prefRaw) SDL_free(prefRaw);
         savePath_ = pathJoin(saveDir, "save.dat");
+        updateWorkDir_ = saveDir;
     }
 #else
     savePath_ = pathJoin(base, "save.dat");
+    updateWorkDir_ = base.empty() ? "." : base;
 #endif
     if (opts_.noSave) savePath_.clear();
+
+    // 更新检查只需要 GitHub 官方接口，不需要自建服务器。安装目录就是可执行
+    // 文件旁边（桌面）或 APK 自己（Android 交给系统安装器）。
+    updater_.init(updateWorkDir_, base.empty() ? "." : base);
 
     if (!screenshotMode_ && !opts_.noSave) {
         loadedSave_ = profile_.load(savePath_);
@@ -196,6 +203,9 @@ bool Game::init(const GameOptions& opts) {
     SDL_ShowCursor(SDL_DISABLE);
 
     if (screenshotMode_) return screenshotSetup();
+
+    // 后台查一次更新（有冷却时间，不会每次启动都打接口）。
+    startUpdateCheck();
     return true;
 }
 
@@ -374,6 +384,13 @@ int Game::run() {
 void Game::update(float dt) {
     time_ += dt;
     updateNotices(dt);
+    updateUpdater();
+    if (updateInstallPending_) {
+        // 已经拉起更新脚本，让它拿到干净的进程退出：先存盘再走。
+        updateInstallPending_ = false;
+        running_ = false;
+        return;
+    }
 
     if (screen_ == Screen::RAID) {
         raid_.touchHold = (touchActionBtn_ != -1);
@@ -562,6 +579,103 @@ void Game::applyResult() {
     }
     raidKnife_ = false;
     saveGame(true);
+}
+
+void Game::startUpdateCheck(bool force) {
+    if (screenshotMode_ || opts_.noSave) return;
+    const double cooldown = 6.0 * 3600.0;  // 6 小时查一次，够新又不至于天天打 GitHub
+    double now = (double)std::time(nullptr);
+    if (!force && profile_.settings.lastUpdateCheck > 0.0 &&
+        now - profile_.settings.lastUpdateCheck < cooldown) {
+        return;
+    }
+    if (updater_.busy()) return;
+    profile_.settings.lastUpdateCheck = now;
+    updater_.startCheck();
+}
+
+void Game::updateUpdater() {
+    if (screenshotMode_) return;
+    if (updater_.takeApplyRequest()) {
+        // 更新脚本已经接管：正常保存并退出，脚本会在进程结束后替换文件再拉起。
+        running_ = false;
+        return;
+    }
+    UpdateStatus st = updater_.status();
+    if (st.state == UpdateState::AVAILABLE && !st.latestTag.empty() &&
+        st.latestTag != updateToasted_ &&
+        normalizeVersion(st.latestTag) != normalizeVersion(profile_.settings.skipVersion)) {
+        updateToasted_ = st.latestTag;
+        notify("发现新版本 " + st.latestTag + "，去设置里更新", C_CYAN);
+        audio_.play(SFX_MISSION);
+    }
+}
+
+void Game::drawUpdateSection(float x, float y, float w) {
+    UpdateStatus st = updater_.status();
+    const float bw = 132.f, bx = x + w - bw;
+    Col tone = C_TEXT;
+    if (st.state == UpdateState::AVAILABLE || st.state == UpdateState::READY) tone = C_CYAN;
+    else if (st.state == UpdateState::FAILED) tone = C_DANGER;
+    else if (st.state == UpdateState::UP_TO_DATE) tone = C_ACCENT;
+
+    // 左侧状态文字
+    std::string line;
+    switch (st.state) {
+        case UpdateState::IDLE:        line = "当前版本 v" + std::string(kGameVersion); break;
+        case UpdateState::CHECKING:    line = "正在检查更新…"; break;
+        case UpdateState::UP_TO_DATE:  line = "已是最新版本 v" + std::string(kGameVersion); break;
+        case UpdateState::AVAILABLE:   line = "发现新版本 " + st.latestTag; break;
+        case UpdateState::DOWNLOADING: line = "正在下载更新"; break;
+        case UpdateState::VERIFYING:   line = "正在校验下载文件…"; break;
+        case UpdateState::READY:       line = "更新已就绪，可以安装"; break;
+        case UpdateState::FAILED:      line = st.message.empty() ? "检查失败" : st.message; break;
+    }
+    ui_.text(line, x, y + 6, 13, tone);
+
+    // 右侧：按钮，或下载时的百分比
+    Rect btn{bx, y, bw, 30};
+    switch (st.state) {
+        case UpdateState::IDLE:
+            if (ui_.button(btn, "检查更新", true, false, 13)) startUpdateCheck(true);
+            break;
+        case UpdateState::FAILED:
+            if (ui_.button(btn, "重试", true, false, 13)) startUpdateCheck(true);
+            break;
+        case UpdateState::CHECKING:
+            ui_.button(btn, "检查中…", false, false, 13);
+            break;
+        case UpdateState::UP_TO_DATE:
+            if (ui_.button(btn, "再查一次", true, false, 13)) startUpdateCheck(true);
+            break;
+        case UpdateState::AVAILABLE:
+            if (ui_.button(btn, "下载更新", true, true, 13)) updater_.startDownload();
+            break;
+        case UpdateState::DOWNLOADING: {
+            int pct = (int)std::lround(st.progress * 100.f);
+            ui_.text(std::to_string(pct) + "%", bx + bw, y + 8, 13, C_CYAN, ALIGN_RIGHT);
+            break;
+        }
+        case UpdateState::VERIFYING:
+            ui_.button(btn, "校验中…", false, false, 13);
+            break;
+        case UpdateState::READY:
+            if (ui_.button(btn, "安装并重启", true, true, 13)) {
+                if (updater_.startApply()) updateInstallPending_ = true;
+            }
+            break;
+    }
+
+    // 第二行：下载进度条 / 跳过按钮
+    if (st.state == UpdateState::DOWNLOADING) {
+        ui_.bar({x, y + 36, w, 8}, st.progress, C_CYAN, Col(8, 11, 8, 220), C_BORDER);
+    } else if (st.state == UpdateState::AVAILABLE && !st.latestTag.empty()) {
+        if (ui_.button({x, y + 32, 132, 22}, "跳过这个版本", true, false, 11)) {
+            profile_.settings.skipVersion = st.latestTag;
+            saveGame(true);
+            notify("已跳过 " + st.latestTag + "，下个版本还会提醒", C_MUTED);
+        }
+    }
 }
 
 void Game::saveGame(bool quiet) {
@@ -802,6 +916,7 @@ bool Game::screenshotSave() {
 }
 
 void Game::shutdown() {
+    updater_.shutdown();
     if (!opts_.noSave && !screenshotMode_ && !savePath_.empty()) profile_.save(savePath_);
     raid_ = Raid{};
     audio_.shutdown();

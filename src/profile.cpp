@@ -161,7 +161,7 @@ bool Profile::save(const std::string& path) const {
     std::string tmp = path + ".tmp";
     std::ofstream f(tmp, std::ios::trunc);
     if (!f) return false;
-    f << "MAGGOT_SAVE 7\n";
+    f << "MAGGOT_SAVE 8\n";
     f << "coins " << coins << "\n";
     f << "gear " << (int)weapon << " " << (int)armor << " " << backpack << "\n";
     f << "armors " << (int)armorSlots[0] << " " << (int)armorSlots[1] << " " << (int)armorSlots[2] << "\n";
@@ -184,6 +184,8 @@ bool Profile::save(const std::string& path) const {
     for (bool v : armorOwned) f << " " << (v ? 1 : 0);
     for (bool v : bagOwned) f << " " << (v ? 1 : 0);
     f << "\n";
+    f << "upd " << (long long)settings.lastUpdateCheck << " "
+      << (settings.skipVersion.empty() ? "-" : settings.skipVersion) << "\n";
     for (auto& s : stash) if (s.count > 0) f << "item " << s.id << " " << s.count << "\n";
     f.close();
     if (!f) return false;
@@ -259,6 +261,12 @@ bool Profile::load(const std::string& path) {
             int id = 0, n = 0;
             f >> id >> n;
             if (id >= 0 && id < IT_COUNT && n > 0) addItem((ItemId)id, n);
+        } else if (key == "upd") {
+            long long ts = 0;
+            std::string skip;
+            f >> ts >> skip;
+            settings.lastUpdateCheck = (double)ts;
+            if (skip != "-") settings.skipVersion = skip;
         } else {
             std::string rest;
             std::getline(f, rest);

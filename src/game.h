@@ -6,6 +6,7 @@
 #include "ui.h"
 #include "profile.h"
 #include "raid.h"
+#include "updater.h"
 
 enum class Screen { HUB, DEPLOY, LOADOUT, STASH, MISSIONS, SHOP, SETTINGS, RAID, RESULT };
 
@@ -80,6 +81,11 @@ private:
     void buyRig(ArmorId a);
     bool mapUnlocked(int i) const;
 
+    // ---- 更新检查 ----
+    void startUpdateCheck(bool force = false);  // 启动后台检查（非强制时按冷却时间跳过）
+    void updateUpdater();        // 每帧推进：消费安装请求、提示发现新版本
+    void drawUpdateSection(float x, float y, float w);  // 设置页顶部的更新条
+
     SDL_Window* window_ = nullptr;
     SDL_Renderer* renderer_ = nullptr;
     Font font_;
@@ -89,6 +95,7 @@ private:
     Input input_;
     Profile profile_;
     Raid raid_;
+    Updater updater_;
 
     GameOptions opts_;
     Screen screen_ = Screen::HUB;
@@ -109,6 +116,9 @@ private:
     bool confirmBuy_ = false;      // auto-buy confirm dialog open
     int confirmBuyId_ = -1;        // weapon / armor / backpack index pending confirm
     int confirmBuyKind_ = 0;       // 0 weapon, 1 armor, 2 backpack
+    // 更新提示：新版本第一次出现时弹一次 toast，之后不再重复打扰。
+    std::string updateToasted_;    // 已经提示过的 tag
+    bool updateInstallPending_ = false;  // 玩家点了安装，等这一帧结束就退出
 
     // ---- touch layer state ----
     SDL_FingerID touchMove_ = -1;  // finger id driving the left joystick
@@ -140,6 +150,7 @@ private:
 
     std::string savePath_ = "save.dat";
     std::string assetPath_ = "assets/font.bin";
+    std::string updateWorkDir_ = ".";   // 更新包的下载/解压目录（可写）
     RaidResult result_;
     std::vector<Notice> notices_;
 };

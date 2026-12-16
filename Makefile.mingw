@@ -25,7 +25,26 @@ bundle: all
 	cp $(MINGW_SYSROOT)/bin/libwinpthread-1.dll build-win/
 	@echo "Windows bundle ready in build-win/"
 
+# 一键打 Windows 发行包到 builds/（文件名必须与更新器里的 asset 匹配）：
+#   make -f Makefile.mingw package  ->  builds/Dark-Maggot-Breakout-windows-x86_64.zip
+PKG_WIN := Dark-Maggot-Breakout-windows-x86_64
+package: bundle
+	@mkdir -p builds build/pkg/$(PKG_WIN)/assets
+	cp -f $(TARGET) build/pkg/$(PKG_WIN)/maggot.exe
+	cp -f assets/font.bin build/pkg/$(PKG_WIN)/assets/font.bin
+	cp -f build-win/SDL2.dll build/pkg/$(PKG_WIN)/SDL2.dll
+	cp -f build-win/libwinpthread-1.dll build/pkg/$(PKG_WIN)/libwinpthread-1.dll
+	cp -f LICENSE build/pkg/$(PKG_WIN)/LICENSE
+	cp -f "third_party/SDL2/LICENSE.txt" build/pkg/$(PKG_WIN)/SDL2-LICENSE.txt
+	cp -f README.md build/pkg/$(PKG_WIN)/README.md
+	cp -f "README(by dsh).md" "build/pkg/$(PKG_WIN)/README(by dsh).md"
+	printf '暗蛆突围 Windows x86_64\r\n=======================\r\n1. 解压整个文件夹到任意目录，双击 maggot.exe。\r\n2. 不要单独移动 maggot.exe；assets/font.bin、SDL2.dll、\r\n   libwinpthread-1.dll 必须和它在同一目录。\r\n操作：WASD 移动，鼠标瞄准，左键开火/长按连发，V 切刀，R 换弹，\r\n1 绷带，2 止痛针，E 搜刮/撤离，Tab 地图，Esc 暂停。\r\n存档：save.dat 写在 maggot.exe 同目录。\r\n' > "build/pkg/$(PKG_WIN)/README-Windows.txt"
+	@rm -f builds/$(PKG_WIN).zip
+	@cd build/pkg && zip -qr ../../builds/$(PKG_WIN).zip $(PKG_WIN)
+	@echo ">> Windows 发行包: builds/$(PKG_WIN).zip"
+	@ls -l builds/$(PKG_WIN).zip
+
 clean:
 	rm -f $(TARGET) build-win/*.dll
 
-.PHONY: all bundle clean
+.PHONY: all bundle package clean

@@ -25,6 +25,9 @@ struct Settings {
     bool tutorialSeen = false;                 // has the player finished the intro tutorial
     float deadzone = .18f;                     // touch joystick deadzone (0..1)
     bool showJoysticks = true;                 // show virtual sticks when in touch mode
+    // 更新检查的偏好（随存档一起保存，不需要单独的文件）
+    double lastUpdateCheck = 0.0;              // 上次检查更新的 Unix 时间戳，0 = 从没查过
+    std::string skipVersion;                   // 玩家点过「跳过这个版本」的 tag
 };
 
 // Persistent save. Everything the player owns outside a raid lives here.

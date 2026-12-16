@@ -928,38 +928,44 @@ void Game::drawSettings() {
     drawBackdrop(time_, C_ACCENT2);
     drawTopBar(true, "设置", "舒适地当一条蛆");
     ui_.text("设置", 60, 28, 28, C_TEXT);
-    Rect p{300, 60, 680, 720};
+    Rect p{300, 60, 680, 716};
     ui_.panel(p, Col(12, 18, 11, 234), C_BORDER, 12);
     ui_.fillF(p.x, p.y, 4, p.h, C_ACCENT2);
-    ui_.text("音频", 328, 124, 12, C_MUTED);
-    ui_.text("主音量", 328, 152, 16, C_TEXT);
-    if (ui_.button({520, 146, 38, 30}, "-", profile_.settings.volume > 0.f, false, 16)) {
+    // ---- 更新 ----
+    ui_.text("更新", 328, 86, 12, C_MUTED);
+    drawUpdateSection(328, 104, 624);
+    ui_.line({328, 172}, {952, 172}, C_BORDER, 1.f);
+    // ---- 音频 ----
+    ui_.text("音频", 328, 186, 12, C_MUTED);
+    ui_.text("主音量", 328, 210, 16, C_TEXT);
+    if (ui_.button({520, 204, 38, 30}, "-", profile_.settings.volume > 0.f, false, 16)) {
         profile_.settings.volume = clamp01(profile_.settings.volume - .1f);
         audio_.setMaster(profile_.settings.volume);
         saveGame(true);
     }
-    ui_.bar({572, 156, 280, 8}, profile_.settings.volume, C_ACCENT, Col(8, 11, 8, 220), C_BORDER);
-    ui_.text(std::to_string((int)std::lround(profile_.settings.volume * 100)) + "%", 904, 150, 15, C_TEXT, ALIGN_RIGHT);
-    if (ui_.button({920, 146, 38, 30}, "+", profile_.settings.volume < 1.f, false, 16)) {
+    ui_.bar({572, 214, 280, 8}, profile_.settings.volume, C_ACCENT, Col(8, 11, 8, 220), C_BORDER);
+    ui_.text(std::to_string((int)std::lround(profile_.settings.volume * 100)) + "%", 904, 208, 15, C_TEXT, ALIGN_RIGHT);
+    if (ui_.button({920, 204, 38, 30}, "+", profile_.settings.volume < 1.f, false, 16)) {
         profile_.settings.volume = clamp01(profile_.settings.volume + .1f);
         audio_.setMaster(profile_.settings.volume);
         saveGame(true);
     }
-    ui_.text("静音", 328, 212, 16, C_TEXT);
-    if (ui_.chip({520, 206, 120, 30}, profile_.settings.muted ? "已静音" : "关闭", profile_.settings.muted, true, 13)) {
+    ui_.text("静音", 328, 258, 16, C_TEXT);
+    if (ui_.chip({520, 252, 120, 30}, profile_.settings.muted ? "已静音" : "关闭", profile_.settings.muted, true, 13)) {
         profile_.settings.muted = !profile_.settings.muted;
         audio_.setMuted(profile_.settings.muted);
         saveGame(true);
     }
-    ui_.line({328, 258}, {952, 258}, C_BORDER, 1.f);
-    ui_.text("画面", 328, 276, 12, C_MUTED);
-    ui_.text("屏幕震动", 328, 304, 16, C_TEXT);
-    if (ui_.chip({520, 298, 120, 30}, profile_.settings.shake ? "开启" : "关闭", profile_.settings.shake, true, 13)) {
+    ui_.line({328, 300}, {952, 300}, C_BORDER, 1.f);
+    // ---- 画面 ----
+    ui_.text("画面", 328, 314, 12, C_MUTED);
+    ui_.text("屏幕震动", 328, 338, 16, C_TEXT);
+    if (ui_.chip({520, 332, 120, 30}, profile_.settings.shake ? "开启" : "关闭", profile_.settings.shake, true, 13)) {
         profile_.settings.shake = !profile_.settings.shake;
         saveGame(true);
     }
-    ui_.text("全屏", 328, 348, 16, C_TEXT);
-    if (ui_.chip({520, 342, 120, 30}, profile_.settings.fullscreen ? "全屏" : "窗口", profile_.settings.fullscreen, true, 13)) {
+    ui_.text("全屏", 328, 386, 16, C_TEXT);
+    if (ui_.chip({520, 380, 120, 30}, profile_.settings.fullscreen ? "全屏" : "窗口", profile_.settings.fullscreen, true, 13)) {
         profile_.settings.fullscreen = !profile_.settings.fullscreen;
         if (!screenshotMode_) {
             SDL_SetWindowFullscreen(window_, profile_.settings.fullscreen ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
@@ -967,28 +973,28 @@ void Game::drawSettings() {
         }
         saveGame(true);
     }
-    if (ui_.chip({660, 342, 160, 30}, profile_.settings.autofire ? "长按连发 开" : "长按连发 关",
+    if (ui_.chip({660, 380, 160, 30}, profile_.settings.autofire ? "长按连发 开" : "长按连发 关",
                  profile_.settings.autofire, true, 12)) {
         profile_.settings.autofire = !profile_.settings.autofire;
         saveGame(true);
     }
-    ui_.line({328, 392}, {952, 392}, C_BORDER, 1.f);
-    // 操控 section: control mode, UI scale, tutorial replay.
-    ui_.text("操控", 328, 410, 12, C_MUTED);
-    ui_.text("控制方式", 328, 438, 16, C_TEXT);
+    ui_.line({328, 428}, {952, 428}, C_BORDER, 1.f);
+    // ---- 操控 ----
+    ui_.text("操控", 328, 442, 12, C_MUTED);
+    ui_.text("控制方式", 328, 466, 16, C_TEXT);
     {
         const char* labels[3] = {"自动", "键鼠", "触屏"};
         for (int i = 0; i < 3; ++i) {
             bool active = (int)profile_.settings.control == i;
-            if (ui_.chip({520.f + i * 130.f, 432, 120, 30}, labels[i], active, true, 13)) {
+            if (ui_.chip({520.f + i * 130.f, 460, 120, 30}, labels[i], active, true, 13)) {
                 profile_.settings.control = (ControlMode)i;
                 applyControlMode();
                 saveGame(true);
             }
         }
     }
-    ui_.text("界面缩放", 328, 488, 16, C_TEXT);
-    if (ui_.button({520, 482, 38, 30}, "-", profile_.settings.uiScale > 0.4f, false, 16)) {
+    ui_.text("界面缩放", 328, 514, 16, C_TEXT);
+    if (ui_.button({520, 508, 38, 30}, "-", profile_.settings.uiScale > 0.4f, false, 16)) {
         float s = profile_.settings.uiScale;
         s = (s < .01f) ? 1.f : s;
         s -= .1f;
@@ -996,13 +1002,13 @@ void Game::drawSettings() {
         setupAdaptiveViewport();
         saveGame(true);
     }
-    ui_.bar({572, 492, 280, 8},
+    ui_.bar({572, 518, 280, 8},
             profile_.settings.uiScale < .01f ? 0.5f : (profile_.settings.uiScale - .4f) / 2.6f,
             C_ACCENT, Col(8, 11, 8, 220), C_BORDER);
     std::string scl = profile_.settings.uiScale < .01f ? "自动" :
         (std::to_string((int)std::lround(profile_.settings.uiScale * 100)) + "%");
-    ui_.text(scl, 904, 486, 15, C_TEXT, ALIGN_RIGHT);
-    if (ui_.button({920, 482, 38, 30}, "+", profile_.settings.uiScale < 3.f, false, 16)) {
+    ui_.text(scl, 904, 512, 15, C_TEXT, ALIGN_RIGHT);
+    if (ui_.button({920, 508, 38, 30}, "+", profile_.settings.uiScale < 3.f, false, 16)) {
         float s = profile_.settings.uiScale;
         s = (s < .01f) ? 1.f : s;
         s += .1f;
@@ -1010,22 +1016,24 @@ void Game::drawSettings() {
         setupAdaptiveViewport();
         saveGame(true);
     }
-    if (ui_.button({328, 524, 220, 34}, "重新观看新手教程", true, false, 13)) {
+    if (ui_.button({328, 550, 220, 34}, "重新观看新手教程", true, false, 13)) {
         tutorialStep_ = 0;
         tutorialOpen_ = true;
     }
-    ui_.line({328, 572}, {952, 572}, C_BORDER, 1.f);
-    ui_.text("存档", 328, 588, 12, C_MUTED);
-    ui_.text("存档路径", 328, 612, 14, C_TEXT);
-    ui_.wrapped(savePath_.empty() ? "（本次运行未启用存档）" : savePath_, 440, 612, 11, C_MUTED, 500, 2);
-    ui_.text("游戏会在购买、结算、领取奖励与退出时自动保存。", 328, 648, 11, C_MUTED);
+    ui_.line({328, 596}, {952, 596}, C_BORDER, 1.f);
+    // ---- 存档 ----
+    ui_.text("存档", 328, 608, 12, C_MUTED);
+    ui_.text("存档路径", 328, 628, 14, C_TEXT);
+    ui_.wrapped(savePath_.empty() ? "（本次运行未启用存档）" : savePath_, 440, 630, 11, C_MUTED, 500, 2);
+    ui_.text("游戏会在购买、结算、领取奖励与退出时自动保存。", 328, 660, 11, C_MUTED);
     ui_.line({328, 680}, {952, 680}, C_BORDER, 1.f);
-    ui_.text("危险区域", 328, 696, 12, C_DANGER);
-    ui_.text("清空存档会重置金币、装备、仓库、任务与统计。", 328, 716, 12, C_MUTED);
+    // ---- 危险区域 ----
+    ui_.text("危险区域", 328, 690, 12, C_DANGER);
+    ui_.text("清空存档会重置金币、装备、仓库、任务与统计。", 440, 690, 11, C_MUTED);
     if (!confirmReset_) {
-        if (ui_.button({328, 744, 240, 40}, "清空存档", true, false, 14)) confirmReset_ = true;
+        if (ui_.button({328, 708, 240, 38}, "清空存档", true, false, 14)) confirmReset_ = true;
     } else {
-        if (ui_.button({328, 744, 240, 40}, "再次点击确认", true, false, 14)) {
+        if (ui_.button({328, 708, 240, 38}, "再次点击确认", true, false, 14)) {
             Settings keep = profile_.settings;
             profile_ = Profile{};
             profile_.settings = keep;
@@ -1035,10 +1043,11 @@ void Game::drawSettings() {
             stashSel_ = -1;
             setScreen(Screen::HUB);
         }
-        if (ui_.button({584, 744, 160, 40}, "取消", true, false, 14)) confirmReset_ = false;
+        if (ui_.button({584, 708, 160, 38}, "取消", true, false, 14)) confirmReset_ = false;
     }
-    if (ui_.button({760, 744, 192, 40}, "返回主菜单", true, true, 14)) setScreen(Screen::HUB);
-    ui_.text("暗蛆突围 v0.1  ·  C++17 + SDL2  ·  全程程序化美术与音效", 640, 768, 10, C_MUTED, ALIGN_CENTER);
+    if (ui_.button({760, 708, 192, 38}, "返回主菜单", true, true, 14)) setScreen(Screen::HUB);
+    ui_.text("暗蛆突围 v" + std::string(kGameVersion) + "  ·  C++17 + SDL2  ·  全程程序化美术与音效",
+             640, 756, 10, C_MUTED, ALIGN_CENTER);
 }
 
 void Game::drawResult() {

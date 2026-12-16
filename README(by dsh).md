@@ -29,7 +29,7 @@ sudo dnf install SDL2
 
 游戏默认读取可执行文件旁边的 `save.dat`（本仓库中即 `build/save.dat`）。删除该文件，或在“设置 → 危险区域 → 清空存档”中重置进度。`--no-save` 可以跳过读写存档。
 
-当前存档格式为 v6：旧版存档会自动迁移；如果旧存档在早期 v5 迁移中损坏，会自动恢复旧武器、护甲和背包的拥有权，配装终端里的装备可以直接点击切换。
+当前存档格式为 v8：旧版存档会自动迁移；如果旧存档在早期 v5 迁移中损坏，会自动恢复旧武器、护甲和背包的拥有权，配装终端里的装备可以直接点击切换。v8 新增了自动更新检查的时间戳和“跳过这个版本”的记录。
 
 ## 操作
 
@@ -134,6 +134,18 @@ sudo dnf install SDL2
 - **新手教程**：首次启动会根据设备显示对应的按键/触屏教程；设置页“重新观看新手教程”可随时重看。
 - 配装终端的“跑刀模式”开关会直接决定本次潜入是否只带刀；准备界面和配装界面都保留了该开关。
 
+## 更新检查与自动下载
+
+游戏启动后会自动向 GitHub 官方 Releases API 查询最新版本（`https://api.github.com/repos/xuboran-is-gay/Dark-Maggot-Breakout/releases/latest`），**不需要自建更新服务器，也没有用任何镜像**。查询结果会按版本号与当前版本 `kGameVersion`（`src/updater.h`）比较：
+
+- **已是最新**：设置页“更新”一栏显示“已是最新版本 vX.Y.Z”。
+- **有新版本**：启动后弹一次提示“发现新版本 vX.Y.Z，去设置里更新”（同一版本被“跳过”后不再提示）；设置页提供“下载更新”和“跳过这个版本”。下载进度实时显示，完成后在本地用 GitHub 资源自带的 `sha256` 摘要校验完整性，校验通过才允许安装。
+- **安装**：桌面端（Linux / Windows）会由一个小脚本等游戏退出后覆盖安装目录并自动重启；Android 端下载 APK 后调起系统安装程序（需要在系统弹窗里确认一次，无法静默安装）。Android 通过 `UpdateHelper.java` 走 `HttpURLConnection` 下载，C++ 侧通过 JNI 调用。
+- **冷却与场景**：正常游戏每 6 小时最多自动检查一次（记在存档里）；截图模式（`--shot`）和 `--no-save` 模式不会发起检查，设置页里的“检查更新”按钮仍可手动触发。
+- **平台资源**：Linux 取 `linux-x86_64.zip`，Windows 取 `windows-x86_64.zip`，Android 取 `.apk`；Release 里没有当前平台资源时会给出明确提示而不是乱下载。
+- **网络依赖**：桌面端调用系统里的 `curl` 和 `unzip`（Windows 用 PowerShell 的 `Expand-Archive`）；Android 端不需要额外工具。GitHub 匿名 API 限额是每小时 60 次/IP，超出后会提示“可能触发了访问频率限制”。
+- 更新逻辑在 `src/updater.*`，设置页的“更新”区由 `Game::drawUpdateSection()` 绘制，存档字段与跳过版本的逻辑在 `profile.*` 和 `game.*`。
+
 ![触屏设置](docs/screens/settings_touch.png)
 
 ![触屏封锁区](docs/screens/raid_touch.png)
@@ -155,6 +167,7 @@ src/
   profile.*     存档、仓库、装备、任务、经济
   raid.*        单局状态、玩家、敌人 AI、射击、搜刮、撤离
   raid_render.* 封锁区渲染、光照、HUD、战术地图
+  updater.*     GitHub Releases 检查、下载、SHA-256 校验、自替换安装
   game.*        SDL 生命周期、场景切换、存档、截图
   game_screens.* 蛆巢 / 准备 / 仓库 / 任务 / 黑市 / 设置 / 结算
   main.cpp      命令行入口
@@ -181,9 +194,12 @@ make shots   # 重新生成 docs/screens/*.png
 ```bash
 make -f Makefile.mingw
 make -f Makefile.mingw bundle
+make -f Makefile.mingw package   # 直接产出 builds/Dark-Maggot-Breakout-windows-x86_64.zip
 ```
 
-默认使用本次构建的 `/home/noi/dsh/mingw64` 与 `/home/noi/dsh/sdl2-mingw`；可以用 `MINGW_BIN=`、`MINGW_SYSROOT=`、`SDL2_MINGW=` 覆盖。`bundle` 会把 `SDL2.dll`、`libwinpthread-1.dll` 和 `assets/font.bin` 复制到 `build-win/`。Windows 版运行 `maggot.exe` 时，当前目录应包含同目录的 `assets/font.bin`。
+默认使用本次构建的 `/home/noi/dsh/mingw64` 与 `/home/noi/dsh/sdl2-mingw`；可以用 `MINGW_BIN=`、`MINGW_SYSROOT=`、`SDL2_MINGW=` 覆盖。`bundle` 会把 `SDL2.dll`、`libwinpthread-1.dll` 和 `assets/font.bin` 复制到 `build-win/`；`package` 会在其基础上把整个发行目录打包到 `builds/Dark-Maggot-Breakout-windows-x86_64.zip`（这个文件名必须和更新器里的平台匹配逻辑一致，改名会导致自动更新找不到资源）。Windows 版运行 `maggot.exe` 时，当前目录应包含同目录的 `assets/font.bin`。
+
+Linux 发行包用 `make package` 生成 `builds/Dark-Maggot-Breakout-linux-x86_64.zip`（内含 strip 过的 `maggot`、`assets/font.bin`、`run.sh`、`LICENSE` 和两份 README）。三个平台的产物统一落在仓库根目录的 `builds/`（该目录被 `.gitignore` 忽略，只做本地分发用）。
 
 ## Android 构建
 
@@ -199,7 +215,8 @@ app/jni/CMakeLists.txt、app/jni/src/CMakeLists.txt
 - 字体 `assets/font.bin` 会复制到 `app/src/main/assets/` 与 `android/src/main/assets/`。安卓端游戏在 `Game::init()` 里用 `SDL_RWFromFile("font.bin","rb")` 读取（**不带** `assets/` 前缀，Android 的 AssetManager 会自动到 `assets/` 目录找），再经 `Font::loadMem()` 解析——因为字体在 APK 内部没有真实文件路径，不能用 `fileExists()/ifstream`。桌面端仍走 `assets/font.bin` 文件路径。
 - 游戏库由 NDK/CMake 编译为 `libmaggot.so`（链接 `SDL2-static`、`android`、`log`）。
 - **重要：** SDL 的 Java 壳 `app/src/main/java/org/libsdl/app/SDLActivity.java` 里 `getLibraries()` 默认返回 `{"SDL2","main"}`，会去找 `libmain.so` 而报 `libmain.so not found`。必须把 `"main"` 改成 `"maggot"`（指向 `libmaggot.so`）。本机 `app/` 与 `android/` 镜像均已改好；`app/`、`android/` 不进 git，换机重下时记得补这一处。
-- 打包 APK 一键脚本：`./package_android.sh [assembleDebug|assembleRelease]`，产物在 `app/build/outputs/apk/<variant>/`。脚本封装了本机已验证可行的两处配置：
+- 自动更新在 Android 上用到几个手写的 Java 类（在 `app/src/main/java/com/maggot/breakout/`）：`UpdateHelper.java`（`HttpURLConnection` 查询 / 断点下载 / 校验 / 调起安装）、`UpdateFileProvider.java`（把下载的 APK 暴露给系统安装器，自己实现了 `ContentProvider.openFile`，因为本机 Gradle 缓存里没有 androidx 的 FileProvider）和 `UpdateInitProvider.java`（启动时把 `Context` 交给 `UpdateHelper`）。Manifest 里这两个 provider 的 `android:name` 必须写**全限定名** `com.maggot.breakout.UpdateFileProvider` / `com.maggot.breakout.UpdateInitProvider`，写成 `.UpdateFileProvider` 会按 `namespace = org.libsdl.app` 解析成不存在的类。还需要 `INTERNET` 和 `REQUEST_INSTALL_PACKAGES` 两个权限、`res/xml/file_paths.xml`，以及把 `app/jni/src/CMakeLists.txt` 的源文件列表加上 `updater.cpp`。
+- 打包 APK 一键脚本：`./package_android.sh [assembleDebug|assembleRelease]`，产物在 `app/build/outputs/apk/<variant>/`，脚本同时会把 APK 复制到 `builds/maggot-breakout-debug.apk`（与桌面发行包放在一起）。脚本封装了本机已验证可行的两处配置：
   - **JDK17**：Gradle 8.1.1 / AGP 8.1.1 无法在默认的 Java 25 上运行（会报 `Unsupported class file major version 69`），脚本把 `JAVA_HOME` 指向便携 JDK17（`/home/noi/dsh/jdk17/jdk-17.0.13+11`）。
   - **可写 Gradle 缓存**：`~/.gradle` 在本机是只读的，脚本把 `GRADLE_USER_HOME` 指到 `/home/noi/dsh/gradle-home`。
   - `build.gradle` 里 `buildscript` 之外补了 `allprojects { repositories { google(); mavenCentral() } }`，否则 AGP 运行时依赖（如 `aapt2`）会报 “no repositories are defined”。

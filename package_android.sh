@@ -30,4 +30,16 @@ cp -f ../src/*.cpp ../src/*.h jni/src/
 
 echo ">> $TASK  (JAVA_HOME=$JAVA_HOME)"
 "$GRADLE" "$TASK"
-echo ">> 完成。APK 在 app/build/outputs/apk/${TASK#assemble}/" 
+
+# 把产物同步到仓库根目录的 builds/（和桌面端发行包放一起），并给出固定文件名，
+# 这样更新器下载到的总是同一个名字。
+VARIANT="$(echo "${TASK#assemble}" | tr '[:upper:]' '[:lower:]')"
+APK_DIR="build/outputs/apk/$VARIANT"
+APK_SRC="$(ls -t "$APK_DIR"/*.apk 2>/dev/null | head -1 || true)"
+if [ -n "$APK_SRC" ]; then
+  mkdir -p ../builds
+  cp -f "$APK_SRC" ../builds/maggot-breakout-debug.apk
+  echo ">> 完成。APK 在 app/$APK_DIR/，已复制到 builds/maggot-breakout-debug.apk"
+else
+  echo ">> 完成。APK 在 app/$APK_DIR/（未找到 .apk 文件，跳过复制）"
+fi
