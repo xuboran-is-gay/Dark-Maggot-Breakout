@@ -9,8 +9,8 @@ if you aren't a Chinese,you can Use Chat GPT, Claude,Gemini,Google Translate, or
 **(release v0.2发布时修改)** 这次我加入了Windows版的.exe文件，有人帮我测试吗？  
 **(release v0.2.1发布时修改)** 忘了告诉你们，我用户名里的xuboran是我一个朋友名字的拼音，我还要写啥来着？算了不写了  
 **(2026/11/29更新)** 呃，我的DeepSeek API余额不太够了，有人赞助吗？有的话算了我寻思这仓库多少天了0观看应该没人赞助我
-**(2026/12/17更新)** 游戏内置了自动更新：启动时自动查询 GitHub Releases，检查到新版本会在设置页提示，可以一键下载、校验并自动安装重启（Android 会调起系统安装确认）。不需要额外的更新服务器，所有人都走 GitHub 官方。
 **(2026/12/12更新)** 正在加紧制作.apk文件，并修复一些奇怪的bug，请各位不要催。另外，我将把MIT许可证更改为GNU General Public License v3，以后要注意不能拿去闭源了
+**(2026/12/17更新)** 游戏内置了自动更新：启动时自动查询 GitHub Releases，检查到新版本会在设置页提示，可以一键下载、校验并自动安装重启（Android 会调起系统安装确认）。不需要额外的更新服务器，所有人都走 GitHub 官方。
 
 ## 操作方式
 
