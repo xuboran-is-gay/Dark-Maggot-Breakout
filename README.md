@@ -4,8 +4,7 @@ if you aren't a Chinese,you can Use Chat GPT, Claude,Gemini,Google Translate, or
 中国人能飞~ 中国人能飞~ 中国人能飞~  
 由于我根本不会用sdl2和cpp17,所以此项目完全由DeepSeek Harness制作。  
 感谢梁文锋，他在最近给所有DeepSeek API用户赠送了一些余额（具体数值好像不太一样，反正我是6人民币），这也让这个游戏得以诞生。我使用Linux（Fedora44），所以这里主要提供Linux版；这次也交叉编译了一份Windows版，压缩包在 `builds/` 里。这个游戏的中文名叫作***暗蛆突围***（注意是蛆，而非魔方工作室制作的暗区突围），灵感来自魔方工作室制作的暗区突围。如果有人愿意帮我编译其他操作系统或架构的可执行文件，那我十分感谢。  
-如果你在 Windows 上玩，可以直接下载 `builds/Dark-Maggot-Breakout-windows-x86_64.zip`，解压后运行 `maggot.exe`。也可以自行用 MSYS2/MinGW 编译源码。改完代码想重新发布安装包时，Linux 用 `make package`，Windows 用 `make -f Makefile.mingw package`，Android 用 `./package_android.sh assembleDebug`，三个发行包都会统一放到 `builds/`。
-至于源代码如何编译？https://cn.bing.com(或者www.bing.com)可以给你许多帮助，不过你都用GitHub了，对你来说应该不是什么难事，实在不行打开chat.deepseek.com然后注册登录提问一气呵成。  
+注：此文件用于介绍大概情况，关于详细信息请看README(by dsh).md。  
 **(release v0.2发布时修改)** 这次我加入了Windows版的.exe文件，有人帮我测试吗？  
 **(release v0.2.1发布时修改)** 忘了告诉你们，我用户名里的xuboran是我一个朋友名字的拼音，我还要写啥来着？算了不写了  
 **(2026/11/29更新)** 呃，我的DeepSeek API余额不太够了，有人赞助吗？有的话算了我寻思这仓库多少天了0观看应该没人赞助我  
